@@ -581,6 +581,16 @@ def serve_uploads(filename):
 
 
 # SEO and utility routes
+@app.route('/indexnow-key.txt')
+def indexnow_key():
+    """Expose the public IndexNow verification key at the required root URL."""
+    assets_dir = os.path.join(os.path.dirname(__file__), '..', 'assets')
+    response = send_from_directory(assets_dir, 'indexnow-key.txt', mimetype='text/plain')
+    response.cache_control.max_age = 31536000
+    response.cache_control.public = True
+    return response
+
+
 @app.route('/robots.txt')
 def robots():
     """Robots.txt file for search engines"""
