@@ -125,19 +125,19 @@
           <h3>Physical Membership Cards</h3>
         </div>
         <div class="membership-card-body">
-          <p class="card-section-intro">Cards share this membership’s benefits and expiry date. Enter the printed number once the club has issued your card.</p>
+          <p class="card-section-intro">Cards share this membership’s benefits and expiry date. Once the club has issued your card it appears below — enter its printed number to link it to your account.</p>
           <div id="membership-cards-list" class="physical-card-list" aria-live="polite">
             <p class="card-empty-state">Loading your cards…</p>
           </div>
           <form id="link-membership-card-form" class="link-card-form">
-            <label class="form-label" for="membership-card-number">Add your membership card</label>
+            <label class="form-label" for="membership-card-number">Link your card to this account</label>
             <div class="link-card-controls">
               <input id="membership-card-number" class="form-input" type="text" maxlength="64" autocomplete="off" placeholder="Printed card number" required>
-              <button id="link-membership-card-button" class="btn btn-primary" type="submit">Add card</button>
+              <button id="link-membership-card-button" class="btn btn-primary" type="submit">Link card</button>
             </div>
-            <p class="link-card-help">This links a club-issued card to your account. It does not renew your membership or change your expiry date.</p>
-            <div id="link-membership-card-message" class="form-message" role="status" hidden></div>
+            <p class="link-card-help">Enter the number printed on your physical card. Linking a card never renews a membership or changes your expiry date.</p>
           </form>
+          <div id="link-membership-card-message" class="form-message" role="status" hidden></div>
         </div>
       </div>
 
@@ -568,6 +568,64 @@
     color: var(--text-light);
     font-size: 0.82rem;
     margin-top: 2px;
+  }
+
+  .physical-card-tile {
+    padding: 14px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--secondary-bg);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+
+  .physical-card-tile.is-linked {
+    border-color: var(--success-color, #2e9e5b);
+  }
+
+  .physical-card-tile.is-issued {
+    border-color: var(--accent-color, #c89b3c);
+  }
+
+  .physical-card-topline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .physical-card-topline strong {
+    color: var(--text-dark);
+    font-size: 0.92rem;
+  }
+
+  .physical-card-number {
+    display: inline-block;
+    padding: 8px 14px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--text-dark);
+  }
+
+  .physical-card-holder,
+  .physical-card-meta {
+    display: block;
+    color: var(--text-light);
+    font-size: 0.82rem;
+    margin-top: 2px;
+  }
+
+  .physical-card-note {
+    margin: 8px 0 0;
+    color: var(--text-light);
+    font-size: 0.85rem;
+    line-height: 1.45;
   }
 
   .physical-card-state {

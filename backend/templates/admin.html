@@ -1684,6 +1684,7 @@
         <section id="admin-membership-panel" style="border-top: 2px solid var(--border-color); margin-top: 24px; padding-top: 20px;">
           <h4 style="margin: 0 0 6px; color: var(--text-dark);">Membership and physical cards</h4>
           <p style="margin: 0 0 14px; color: var(--text-light); font-size: 0.9rem; line-height: 1.45;">Card numbers are identifiers for issued physical cards. They do not renew a membership. Record physical renewals below to update every attached card together.</p>
+          <p style="margin: 0 0 14px; color: var(--text-light); font-size: 0.9rem; line-height: 1.45;"><strong style="color: var(--text-dark);">Each card saves on its own:</strong> edit a card’s fields, then click <em>Save card</em> on that card. Card changes are not part of the <em>Update User</em> button.</p>
           <div id="admin-membership-summary" style="margin-bottom: 14px; padding: 12px; background: var(--secondary-bg); border-radius: 8px; color: var(--text-light);">Loading membership details…</div>
           <div id="admin-membership-cards" style="display: grid; gap: 10px; margin-bottom: 16px;"></div>
 
@@ -1701,7 +1702,7 @@
               <label class="form-label" for="admin-new-card-holder-email">Cardholder email</label>
               <input type="email" id="admin-new-card-holder-email" class="form-input" placeholder="Optional">
             </div>
-            <button type="button" class="btn btn-outline" data-admin-membership-action="add-card">Add physical card</button>
+            <button type="button" class="btn btn-primary" data-admin-membership-action="add-card">Add physical card</button>
           </div>
 
           <div style="padding: 14px; border: 1px solid var(--border-color); border-radius: 8px;">

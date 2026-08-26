@@ -500,8 +500,8 @@ def add_security_headers(response):
     csp = (
         "default-src 'self'; "
         # Google Maps JS API loads from maps.googleapis.com and maps.gstatic.com
-        "script-src 'self' https://cdn.jsdelivr.net https://www.play-cricket.com "
-            "https://maps.googleapis.com https://maps.gstatic.com; "
+        "script-src 'self' https://cdn.jsdelivr.net https://static.cloudflareinsights.com "
+            "https://www.play-cricket.com https://maps.googleapis.com https://maps.gstatic.com; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.play-cricket.com "
             "https://maps.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "

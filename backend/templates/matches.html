@@ -104,20 +104,11 @@
       <label for="team-selector" style="font-weight: 600; margin-right: 10px; color: var(--text-dark);">Select
         Team:</label>
       <select id="team-selector"
-        style="padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border-color); background: white; font-family: var(--font-family); font-size: 1rem; cursor: pointer;">
+        style="padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border-color); background: white; font-family: var(--font-family); font-size: 1rem; cursor: pointer; max-width: 100%;">
         <option value="all">All Teams</option>
-        <!-- Options will be populated by JavaScript -->
+        <!-- Options are grouped by team category and populated by JavaScript -->
       </select>
     </div>
-
-    {% if teams and teams|length > 0 %}
-    <div id="team-shortcuts" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -12px 0 26px;">
-      <span style="align-self: center; color: var(--text-light); font-size: 0.9rem;">Jump to a team:</span>
-      {% for team in teams %}
-      <button type="button" class="btn btn-outline" style="padding: 7px 11px; font-size: 0.86rem;" data-match-team="{{ team.id }}">{{ team.name }}</button>
-      {% endfor %}
-    </div>
-    {% endif %}
 
     <!-- Tabs -->
     <div class="match-tabs" role="tablist" aria-label="Match information">

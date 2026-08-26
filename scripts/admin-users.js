@@ -590,7 +590,7 @@
                     `<div class="form-group"><label class="form-label" for="admin-card-name-${id}">Cardholder name</label><input id="admin-card-name-${id}" class="form-input" value="${adminEscapeHtml(card.holder_name || '')}"></div>` +
                     `<div class="form-group"><label class="form-label" for="admin-card-email-${id}">Cardholder email</label><input id="admin-card-email-${id}" class="form-input" type="email" value="${adminEscapeHtml(card.holder_email || '')}"></div>` +
                     `<div class="form-group"><label class="form-label" for="admin-card-state-${id}">Card state</label><select id="admin-card-state-${id}" class="form-input">${options}</select></div>` +
-                    `<button type="button" class="btn btn-outline" data-admin-membership-action="save-card" data-card-id="${id}">Save card</button></div>`;
+                    `<button type="button" class="btn btn-primary" data-admin-membership-action="save-card" data-card-id="${id}">Save card</button></div>`;
             }).join('') : '<p style="margin: 0; color: var(--text-light);">No physical cards are recorded yet.</p>';
         }
     }

@@ -221,17 +221,48 @@
       container.innerHTML = '<p class="card-empty-state">No physical cards have been added to this membership yet. Please ask at the club if you believe this is incorrect.</p>';
       return;
     }
+    var anyUnlinked = false;
     container.innerHTML = cards.map(function (card) {
       var role = card.role === 'additional' ? 'Additional card' : 'Primary card';
-      var number = card.display_number || 'Number not yet assigned';
-      var holder = card.holder_name ? ' · ' + escapeMembershipText(card.holder_name) : '';
+      var number = card.card_number || card.display_number || '';
       var state = card.state || 'pending_assignment';
-      return '<div class="physical-card-row">' +
-        '<div><strong>' + escapeMembershipText(role) + '</strong>' +
-        '<span>' + escapeMembershipText(number) + holder + '</span></div>' +
-        '<span class="physical-card-state is-' + escapeMembershipText(state) + '">' +
-        escapeMembershipText(cardStateLabel(state)) + '</span></div>';
+      var stateNote = '';
+      if (state === 'pending_assignment') {
+        stateNote = 'The club has not issued this card yet. Ask at the club if you expected a card.';
+      } else if (state === 'issued') {
+        anyUnlinked = true;
+        stateNote = 'Enter the printed number above to link this card to your account.';
+      } else if (state === 'linked') {
+        stateNote = card.linked_at ? 'Linked to your account on ' + formatMembershipDate(card.linked_at) + '.' : 'Linked to your account.';
+      } else {
+        stateNote = 'Replaced or no longer in use. Ask at the club if this looks wrong.';
+      }
+      var holder = card.holder_name
+        ? '<span class="physical-card-holder">' + escapeMembershipText(card.holder_name) + '</span>'
+        : '';
+      var metaBits = [];
+      if (card.issued_at) metaBits.push('Issued ' + formatMembershipDate(card.issued_at));
+      var meta = metaBits.length ? '<span class="physical-card-meta">' + escapeMembershipText(metaBits.join(' · ')) + '</span>' : '';
+      return '<div class="physical-card-tile is-' + escapeMembershipText(state) + '">' +
+        '<div class="physical-card-topline"><strong>' + escapeMembershipText(role) + '</strong>' +
+        '<span class="physical-card-state is-' + escapeMembershipText(state) + '">' + escapeMembershipText(cardStateLabel(state)) + '</span></div>' +
+        '<div class="physical-card-number">' + (number ? escapeMembershipText(number) : 'No number yet') + '</div>' +
+        holder + meta +
+        '<p class="physical-card-note">' + escapeMembershipText(stateNote) + '</p>' +
+        '</div>';
     }).join('');
+
+    var allLinkedMessage = document.getElementById('membership-cards-all-linked');
+    if (allLinkedMessage) allLinkedMessage.remove();
+    var linkForm = document.getElementById('link-membership-card-form');
+    if (linkForm) linkForm.style.display = anyUnlinked ? '' : 'none';
+    if (!anyUnlinked) {
+      var done = document.createElement('p');
+      done.id = 'membership-cards-all-linked';
+      done.className = 'card-empty-state';
+      done.textContent = 'All cards are linked to your account.';
+      container.appendChild(done);
+    }
   }
 
   function updateMembershipInfo(user, membership) {
@@ -351,7 +382,7 @@
       var message = document.getElementById('link-membership-card-message');
       if (message) message.hidden = true;
 
-      window.WOVCCAuth.authenticatedFetch('/user/membership/card', {
+      window.WOVCCAuth.authenticatedFetch('/user/membership/cards/link', {
         method: 'POST',
         body: JSON.stringify({ card_number: cardNumber })
       }).then(function (response) { return response.json(); })
@@ -1309,13 +1340,12 @@
       window.history.replaceState({}, '', window.location.pathname + (query ? '?' + query : ''));
     }
 
-    function syncTeamShortcuts() {
-      document.querySelectorAll('[data-match-team]').forEach(function (button) {
-        var active = String(button.dataset.matchTeam) === String(currentTeam);
-        button.classList.toggle('btn-primary', active);
-        button.classList.toggle('btn-outline', !active);
-        button.setAttribute('aria-pressed', active ? 'true' : 'false');
-      });
+    function teamGroupLabel(name) {
+      var n = String(name || '').toUpperCase();
+      if (n.indexOf('VIXEN') !== -1 || n.indexOf('GIRLS') !== -1 || n.indexOf('WOMEN') !== -1 || n.indexOf('ROSES') !== -1) return 'Ladies & Vixens';
+      if (n.indexOf('UNDER') !== -1 || n.indexOf('JUNIOR') !== -1 || /\bU\d/.test(n)) return 'Junior boys';
+      if (n.indexOf('XI') !== -1 || n.indexOf('TWENTY20') !== -1 || n.indexOf('T20') !== -1 || n.indexOf('FRIENDLY') !== -1) return 'Senior men';
+      return 'Indoor & other';
     }
 
     function renderNextMatch(fixtures) {
@@ -1363,32 +1393,30 @@
       }
     }
 
-    function setupTeamShortcuts() {
-      document.querySelectorAll('[data-match-team]').forEach(function (button) {
-        var freshButton = button.cloneNode(true);
-        button.parentNode.replaceChild(freshButton, button);
-        freshButton.addEventListener('click', function () {
-          currentTeam = this.dataset.matchTeam || 'all';
-          if (teamSelector) teamSelector.value = currentTeam;
-          syncTeamShortcuts();
-          syncMatchesUrl();
-          loadMatchesData();
-        });
-      });
-      syncTeamShortcuts();
-    }
-
     function setupTeamSelector() {
       teamSelector.style.opacity = '0.6';
       teamSelector.disabled = true;
 
       window.wovccApi.getTeams().then(function (teams) {
         teamSelector.innerHTML = '<option value="all">All Teams</option>';
+        var groups = {};
         (teams || []).forEach(function (team) {
-          var option = document.createElement('option');
-          option.value = team.id;
-          option.textContent = team.name;
-          teamSelector.appendChild(option);
+          var group = teamGroupLabel(team.name);
+          (groups[group] = groups[group] || []).push(team);
+        });
+        ['Senior men', 'Ladies & Vixens', 'Junior boys', 'Indoor & other'].forEach(function (group) {
+          var members = groups[group] || [];
+          if (!members.length) return;
+          var optgroup = document.createElement('optgroup');
+          optgroup.label = group;
+          members.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+          members.forEach(function (team) {
+            var option = document.createElement('option');
+            option.value = team.id;
+            option.textContent = team.name;
+            optgroup.appendChild(option);
+          });
+          teamSelector.appendChild(optgroup);
         });
 
         var requestedTeamExists = Array.from(teamSelector.options).some(function (option) {
@@ -1407,14 +1435,11 @@
 
         teamSelector.addEventListener('change', function () {
           currentTeam = teamSelector.value;
-          syncTeamShortcuts();
           syncMatchesUrl();
           loadMatchesData();
         });
 
-        syncTeamShortcuts();
         syncMatchesUrl();
-
         teamSelector.style.opacity = '1';
         teamSelector.disabled = false;
       }).catch(function (error) {
@@ -1513,7 +1538,6 @@
     }
 
     function init() {
-      setupTeamShortcuts();
       setupTeamSelector();
       setupTabs();
       switchTab(currentTab);

@@ -446,8 +446,18 @@ class PageTransitions {
                             scriptsToLoad.push(child);
                         }
                     } else {
-                        // Inline script
-                        inlineScripts.push(child);
+                        // Inline script. JSON-LD and application/json blocks are DATA,
+                        // not executable scripts (CSP never blocks them), so they stay in the DOM.
+                        // Cloudflare-injected bootstrap scripts (Rocket Loader) carry
+                        // data-cfasync markers and are blocked by CSP anyway – skip silently.
+                        const typeAttr = (child.getAttribute('type') || '').toLowerCase();
+                        if (typeAttr.includes('json')) {
+                            contentSections.push(child);
+                        } else if (child.hasAttribute('data-cfasync')) {
+                            // Cloudflare Rocket Loader bootstrap – prevented by CSP; do not warn.
+                        } else {
+                            inlineScripts.push(child);
+                        }
                     }
                 } else {
                     // This is actual content

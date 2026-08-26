@@ -446,19 +446,21 @@ def get_membership(user):
     db = next(get_db())
     try:
         db_user = db.query(User).filter(User.id == user.id).first()
-        if not db_user or not db_user.is_member:
-            return jsonify({'success': False, 'error': 'No club membership is available for this account.'}), 404
+        if not db_user:
+            return jsonify({'success': False, 'error': 'Account not found.'}), 404
 
         membership = db.query(Membership).filter(Membership.owner_user_id == db_user.id).first()
         if membership is None:
             # Defensive support for a post-migration edge case. Normal reads do
             # not alter an existing membership, but an old account that somehow
             # missed the backfill receives its legacy-equivalent record once.
+            if not db_user.is_member:
+                return jsonify({'success': False, 'error': 'No club membership is available for this account.'}), 404
             membership = ensure_membership_for_user(db, db_user)
             db.commit()
             db.refresh(membership)
 
-        response = jsonify({'success': True, 'membership': membership_summary(membership)})
+        response = jsonify({'success': True, 'membership': membership_summary(membership, include_full_card_numbers=True)})
         response.headers['Vary'] = 'Authorization'
         response.headers['Cache-Control'] = 'no-store'
         return response
@@ -483,7 +485,11 @@ def link_membership_card(user):
     db = next(get_db())
     try:
         db_user = db.query(User).filter(User.id == user.id).first()
-        if not db_user or not db_user.is_member:
+        if not db_user:
+            return jsonify({'success': False, 'error': 'Account not found.'}), 404
+
+        membership = db.query(Membership).filter(Membership.owner_user_id == db_user.id).first()
+        if membership is None and not db_user.is_member:
             return jsonify({'success': False, 'error': 'No club membership is available for this account.'}), 404
 
         card = db.query(MembershipCard).filter(MembershipCard.card_number == card_number).first()
@@ -514,7 +520,7 @@ def link_membership_card(user):
         return jsonify({
             'success': True,
             'message': 'Your physical membership card is now linked to this account.',
-            'membership': membership_summary(card.membership),
+            'membership': membership_summary(card.membership, include_full_card_numbers=True),
         })
     except Exception as exc:
         db.rollback()
