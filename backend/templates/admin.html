@@ -1683,17 +1683,24 @@
         <!-- Canonical Membership and Physical Cards -->
         <section id="admin-membership-panel" style="border-top: 2px solid var(--border-color); margin-top: 24px; padding-top: 20px;">
           <h4 style="margin: 0 0 6px; color: var(--text-dark);">Membership and physical cards</h4>
-          <p style="margin: 0 0 14px; color: var(--text-light); font-size: 0.9rem; line-height: 1.45;">Card numbers are identifiers for issued physical cards. They do not renew a membership. Record physical renewals below to update every attached card together.</p>
-          <p style="margin: 0 0 14px; color: var(--text-light); font-size: 0.9rem; line-height: 1.45;"><strong style="color: var(--text-dark);">Each card saves on its own:</strong> edit a card’s fields, then click <em>Save card</em> on that card. Card changes are not part of the <em>Update User</em> button.</p>
+          <p style="margin: 0 0 14px; color: var(--text-light); font-size: 0.9rem; line-height: 1.45;">Each membership has <strong style="color: var(--text-dark);">one membership number, printed on every physical card</strong> (primary and additional). Members enter it once on their membership page to link every card to their account.</p>
+          <p style="margin: 0 0 14px; color: var(--text-light); font-size: 0.9rem; line-height: 1.45;">Card holder details and states save with their own <em>Save card</em> button — separate from <em>Update User</em>. The membership number saves with its own button above the cards.</p>
+
+          <div style="padding: 14px; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 16px;">
+            <h5 style="margin: 0 0 6px; color: var(--text-dark);">Membership number (shared by all cards)</h5>
+            <p style="margin: 0 0 12px; color: var(--text-light); font-size: 0.85rem; line-height: 1.45;">Printed on every card for this membership. Assigning a number issues any pending cards; clearing it requires unlinking the cards first.</p>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" for="admin-membership-number">Membership number</label>
+              <input type="text" id="admin-membership-number" class="form-input" maxlength="64" placeholder="e.g. WOVCC1234">
+            </div>
+            <button type="button" class="btn btn-primary" data-admin-membership-action="save-number" style="margin-top: 10px;">Save membership number</button>
+          </div>
           <div id="admin-membership-summary" style="margin-bottom: 14px; padding: 12px; background: var(--secondary-bg); border-radius: 8px; color: var(--text-light);">Loading membership details…</div>
           <div id="admin-membership-cards" style="display: grid; gap: 10px; margin-bottom: 16px;"></div>
 
           <div style="padding: 14px; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 16px;">
             <h5 style="margin: 0 0 12px; color: var(--text-dark);">Add an additional physical card</h5>
-            <div class="form-group">
-              <label class="form-label" for="admin-new-card-number">Printed card number</label>
-              <input type="text" id="admin-new-card-number" class="form-input" maxlength="64" placeholder="Leave blank until the card is issued">
-            </div>
+            <p style="margin: 0 0 12px; color: var(--text-light); font-size: 0.85rem; line-height: 1.45;">The new card automatically shares the membership number above, so no number is entered here.</p>
             <div class="form-group">
               <label class="form-label" for="admin-new-card-holder-name">Cardholder name</label>
               <input type="text" id="admin-new-card-holder-name" class="form-input" placeholder="Optional">

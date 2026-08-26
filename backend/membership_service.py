@@ -173,6 +173,66 @@ def card_summary(card: Any, include_full_number: bool = False) -> dict[str, Any]
     }
 
 
+def set_membership_number(db: Any, membership: Any, raw_number: Any) -> str:
+    """Assign the one shared membership number and mirror it onto every card.
+
+    The number is printed on every physical card of this membership (primary
+    and additional). Assigning it issues any pending cards.
+    """
+    from database import Membership
+
+    number = normalise_card_number(raw_number)
+    duplicate = db.query(Membership).filter(
+        Membership.membership_number == number,
+        Membership.id != membership.id,
+    ).first()
+    if duplicate:
+        raise ValueError('That membership number is already in use by another membership.')
+    membership.membership_number = number
+    for card in getattr(membership, 'cards', []) or []:
+        card.card_number = number
+        if card.state == 'pending_assignment':
+            card.state = 'issued'
+            card.issued_at = card.issued_at or utcnow_naive()
+    return number
+
+
+def membership_can_be_linked_by_user(membership: Any, user: Any) -> bool:
+    """Allow the membership owner, or any pre-recorded cardholder, to link."""
+    if not membership or not user:
+        return False
+    if membership.owner_user_id == user.id:
+        return True
+    email = (user.email or '').strip().lower()
+    if not email:
+        return False
+    return any(
+        (card.holder_email or '').strip().lower() == email
+        for card in getattr(membership, 'cards', []) or []
+    )
+
+
+def link_membership_cards_to_user(db: Any, membership: Any, user: Any) -> tuple[Any, bool]:
+    """Link every card of a membership to one website account. Idempotent.
+
+    Returns ``(membership, already_linked)``. ``already_linked`` is True when
+    every card was already linked to this same account.
+    """
+    now = utcnow_naive()
+    cards = getattr(membership, 'cards', []) or []
+    already_linked = bool(cards) and all(
+        card.linked_user_id == user.id for card in cards
+    )
+    for card in cards:
+        card.linked_user_id = user.id
+        card.linked_at = card.linked_at or now
+        if card.state in {'issued', 'pending_assignment'}:
+            card.state = 'linked'
+    db.commit()
+    db.refresh(membership)
+    return membership, already_linked
+
+
 def renewal_summary(renewal: Any) -> dict[str, Any]:
     return {
         'id': renewal.id,
@@ -205,6 +265,8 @@ def membership_summary(
         'state': membership.state,
         'status': status,
         'status_label': membership_status_label(status),
+        # The one shared number printed on every card of this membership.
+        'membership_number': membership.membership_number,
         'valid_from': membership.valid_from.isoformat() if membership.valid_from else None,
         'valid_until': membership.valid_until.isoformat() if membership.valid_until else None,
         'days_remaining': days_remaining,
@@ -214,12 +276,3 @@ def membership_summary(
         renewals = sorted(getattr(membership, 'renewals', []) or [], key=lambda renewal: renewal.created_at or datetime.min, reverse=True)
         data['renewals'] = [renewal_summary(renewal) for renewal in renewals]
     return data
-
-
-def card_can_be_linked_by_user(card: Any, user: Any) -> bool:
-    """Allow the membership owner or the pre-recorded cardholder to link a card."""
-    membership = getattr(card, 'membership', None)
-    if membership and membership.owner_user_id == user.id:
-        return True
-    holder_email = (card.holder_email or '').strip().lower()
-    return bool(holder_email and holder_email == (user.email or '').strip().lower())

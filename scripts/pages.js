@@ -204,7 +204,7 @@
   function cardStateLabel(state) {
     var labels = {
       pending_assignment: 'Awaiting number',
-      issued: 'Ready to add',
+      issued: 'Ready to link',
       linked: 'Linked',
       lost: 'Lost',
       replaced: 'Replaced',
@@ -217,23 +217,43 @@
     var container = document.getElementById('membership-cards-list');
     if (!container) return;
     var cards = membership && Array.isArray(membership.cards) ? membership.cards : [];
+    var sharedNumber = membership ? (membership.membership_number || '') : '';
+
+    var numberDisplay = document.getElementById('membership-number-display');
+    var numberNote = document.getElementById('membership-number-note');
+    var allLinkedMessage = document.getElementById('membership-cards-all-linked');
+    if (allLinkedMessage) allLinkedMessage.remove();
+
+    var anyUnlinked = cards.some(function (card) { return card.state === 'issued'; });
+
+    if (numberDisplay) numberDisplay.textContent = sharedNumber || 'Not issued yet';
+    if (numberNote) {
+      if (!sharedNumber) {
+        numberNote.textContent = 'The club will give you your membership number once your cards are printed.';
+      } else if (anyUnlinked) {
+        numberNote.textContent = 'Enter your membership number above to link every card on this membership to your account.';
+      } else {
+        numberNote.textContent = 'Linked to your account — it covers every card on this membership.';
+      }
+    }
+
     if (!cards.length) {
       container.innerHTML = '<p class="card-empty-state">No physical cards have been added to this membership yet. Please ask at the club if you believe this is incorrect.</p>';
+      var emptyForm = document.getElementById('link-membership-card-form');
+      if (emptyForm) emptyForm.style.display = 'none';
       return;
     }
-    var anyUnlinked = false;
+
     container.innerHTML = cards.map(function (card) {
       var role = card.role === 'additional' ? 'Additional card' : 'Primary card';
-      var number = card.card_number || card.display_number || '';
       var state = card.state || 'pending_assignment';
       var stateNote = '';
       if (state === 'pending_assignment') {
-        stateNote = 'The club has not issued this card yet. Ask at the club if you expected a card.';
+        stateNote = 'The club has not printed this card yet. Ask at the club if you expected it.';
       } else if (state === 'issued') {
-        anyUnlinked = true;
-        stateNote = 'Enter the printed number above to link this card to your account.';
+        stateNote = 'Waiting for you to link it with the membership number above.';
       } else if (state === 'linked') {
-        stateNote = card.linked_at ? 'Linked to your account on ' + formatMembershipDate(card.linked_at) + '.' : 'Linked to your account.';
+        stateNote = card.linked_at ? 'Linked to this account on ' + formatMembershipDate(card.linked_at) + '.' : 'Linked to this account.';
       } else {
         stateNote = 'Replaced or no longer in use. Ask at the club if this looks wrong.';
       }
@@ -246,21 +266,18 @@
       return '<div class="physical-card-tile is-' + escapeMembershipText(state) + '">' +
         '<div class="physical-card-topline"><strong>' + escapeMembershipText(role) + '</strong>' +
         '<span class="physical-card-state is-' + escapeMembershipText(state) + '">' + escapeMembershipText(cardStateLabel(state)) + '</span></div>' +
-        '<div class="physical-card-number">' + (number ? escapeMembershipText(number) : 'No number yet') + '</div>' +
         holder + meta +
         '<p class="physical-card-note">' + escapeMembershipText(stateNote) + '</p>' +
         '</div>';
     }).join('');
 
-    var allLinkedMessage = document.getElementById('membership-cards-all-linked');
-    if (allLinkedMessage) allLinkedMessage.remove();
     var linkForm = document.getElementById('link-membership-card-form');
-    if (linkForm) linkForm.style.display = anyUnlinked ? '' : 'none';
-    if (!anyUnlinked) {
+    if (linkForm) linkForm.style.display = (sharedNumber && anyUnlinked) ? '' : 'none';
+    if (sharedNumber && !anyUnlinked) {
       var done = document.createElement('p');
       done.id = 'membership-cards-all-linked';
       done.className = 'card-empty-state';
-      done.textContent = 'All cards are linked to your account.';
+      done.textContent = 'Every card on this membership is linked to your account.';
       container.appendChild(done);
     }
   }

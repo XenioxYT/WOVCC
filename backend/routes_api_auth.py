@@ -12,8 +12,9 @@ import stripe
 
 from database import get_db, User, PendingRegistration, Membership, MembershipCard
 from membership_service import (
-    card_can_be_linked_by_user,
     ensure_membership_for_user,
+    link_membership_cards_to_user,
+    membership_can_be_linked_by_user,
     membership_summary,
     normalise_card_number,
     utcnow_naive,
@@ -471,14 +472,17 @@ def get_membership(user):
 @auth_api_bp.route('/user/membership/cards/link', methods=['POST'])
 @require_auth
 def link_membership_card(user):
-    """Link an issued physical card to its eligible website account.
+    """Link a membership (and every card on it) to its eligible website account.
 
     Card entry is intentionally not a renewal or entitlement action. It only
-    records which existing issued card belongs to this signed-in user.
+    records which existing membership belongs to this signed-in user. One
+    membership number is printed on every card of the membership, so entering
+    it once links the primary and additional cards together.
     """
     data = request.get_json() or {}
+    raw_number = data.get('card_number') or data.get('membership_number')
     try:
-        card_number = normalise_card_number(data.get('card_number'))
+        card_number = normalise_card_number(raw_number)
     except ValueError as exc:
         return jsonify({'success': False, 'error': str(exc)}), 400
 
@@ -492,35 +496,29 @@ def link_membership_card(user):
         if membership is None and not db_user.is_member:
             return jsonify({'success': False, 'error': 'No club membership is available for this account.'}), 404
 
-        card = db.query(MembershipCard).filter(MembershipCard.card_number == card_number).first()
-        unavailable_error = 'We could not link that card number to this account. Please check it or ask at the club.'
-        if not card:
+        unavailable_error = 'We could not link that number to this account. Please check it or ask at the club.'
+
+        # The shared membership number is canonical; card_number lookup keeps
+        # historical records linked while staff complete the rollout.
+        target = db.query(Membership).filter(Membership.membership_number == card_number).first()
+        if target is None:
+            card = db.query(MembershipCard).filter(MembershipCard.card_number == card_number).first()
+            if card:
+                target = card.membership
+        if target is None:
             return jsonify({'success': False, 'error': unavailable_error}), 400
 
-        if card.state == 'linked' and card.linked_user_id == db_user.id:
-            return jsonify({
-                'success': True,
-                'message': 'That membership card is already linked to this account.',
-                'membership': membership_summary(card.membership),
-            })
-
-        if card.state != 'issued' or card.linked_user_id is not None:
+        if not membership_can_be_linked_by_user(target, db_user):
+            logger.warning('[MEMBERSHIP] Rejected membership link for user_id=%s membership_id=%s', db_user.id, target.id)
             return jsonify({'success': False, 'error': unavailable_error}), 400
 
-        if not card_can_be_linked_by_user(card, db_user):
-            logger.warning('[MEMBERSHIP] Rejected card link for user_id=%s card_id=%s', db_user.id, card.id)
-            return jsonify({'success': False, 'error': unavailable_error}), 400
-
-        card.linked_user_id = db_user.id
-        card.linked_at = utcnow_naive()
-        card.state = 'linked'
-        db.commit()
-        db.refresh(card)
+        target, already_linked = link_membership_cards_to_user(db, target, db_user)
 
         return jsonify({
             'success': True,
-            'message': 'Your physical membership card is now linked to this account.',
-            'membership': membership_summary(card.membership, include_full_card_numbers=True),
+            'message': 'That membership is already linked to this account — every card is included.' if already_linked
+            else 'Your membership number is now linked to this account. Every card on this membership is included.',
+            'membership': membership_summary(target, include_full_card_numbers=True),
         })
     except Exception as exc:
         db.rollback()

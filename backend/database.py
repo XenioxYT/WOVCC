@@ -121,6 +121,8 @@ class Membership(Base):
     id = Column(Integer, primary_key=True, index=True)
     owner_user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
     tier = Column(String(100), nullable=False, default='Annual Member', server_default='Annual Member')
+    # One number per membership, printed on every physical card (primary and additional).
+    membership_number = Column(String(64), unique=True, nullable=True, index=True)
     # Expiry is calculated from valid_until; state only represents an explicit pending/cancelled override.
     state = Column(String(32), nullable=False, default='active', server_default='active', index=True)
     valid_from = Column(DateTime, nullable=True)
@@ -139,7 +141,9 @@ class MembershipCard(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     membership_id = Column(Integer, ForeignKey('memberships.id', ondelete='CASCADE'), nullable=False, index=True)
-    card_number = Column(String(64), unique=True, nullable=True, index=True)
+    # Mirrors memberships.membership_number. Every card on the same membership
+    # prints the SAME number, so this column is not unique.
+    card_number = Column(String(64), nullable=True, index=True)
     card_role = Column(String(24), nullable=False, default='primary', server_default='primary')
     state = Column(String(32), nullable=False, default='pending_assignment', server_default='pending_assignment', index=True)
     holder_name = Column(String(255), nullable=True)

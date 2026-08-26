@@ -13,8 +13,8 @@ from database import (
 )
 from membership_service import (
     CARD_ROLES, CARD_STATES, card_summary, ensure_membership_for_user,
-    membership_summary, normalise_card_number, sync_legacy_user_membership,
-    utcnow_naive,
+    membership_summary, normalise_card_number, set_membership_number,
+    sync_legacy_user_membership, utcnow_naive,
 )
 from auth import require_admin
 from sqlalchemy import or_, func
@@ -387,20 +387,67 @@ def get_user_membership(admin_user, user_id):
         db.close()
 
 
+@admin_api_bp.route('/users/<int:user_id>/membership/number', methods=['PUT'])
+@require_admin
+def set_membership_number_route(admin_user, user_id):
+    """Set or clear the one shared membership number for a membership.
+
+    The number is printed on every physical card; unchanged by card holder
+    edits and by in-club renewals.
+    """
+    data = request.get_json() or {}
+    db = next(get_db())
+    try:
+        target_user = db.query(User).filter(User.id == user_id).first()
+        if not target_user:
+            return jsonify({'success': False, 'error': 'User not found'}), 404
+
+        membership = ensure_membership_for_user(db, target_user)
+        raw_number = data.get('membership_number')
+        if raw_number in (None, ''):
+            if any(card.linked_user_id for card in membership.cards):
+                return jsonify({'success': False, 'error': 'Unlink or retire the cards before clearing the membership number.'}), 400
+            membership.membership_number = None
+            for card in membership.cards:
+                card.card_number = None
+                if card.state not in {'lost', 'replaced', 'retired'}:
+                    card.state = 'pending_assignment'
+                    card.issued_at = None
+        else:
+            try:
+                set_membership_number(db, membership, raw_number)
+            except ValueError as exc:
+                db.rollback()
+                return jsonify({'success': False, 'error': str(exc)}), 400
+
+        db.commit()
+        db.refresh(membership)
+        return jsonify({
+            'success': True,
+            'message': 'Membership number saved. Every card on this membership now shares it.',
+            'membership': membership_summary(membership, include_full_card_numbers=True, include_renewals=True),
+        })
+    except Exception as exc:
+        db.rollback()
+        logger.error('Error setting membership number for user %s: %s', user_id, exc, exc_info=True)
+        return jsonify({'success': False, 'error': 'Could not save the membership number.'}), 500
+    finally:
+        db.close()
+
+
 @admin_api_bp.route('/users/<int:user_id>/membership/cards', methods=['POST'])
 @require_admin
 def add_membership_card(admin_user, user_id):
-    """Create a pending or issued physical card under an existing membership."""
+    """Create an additional physical card under an existing membership.
+
+    Every card on a membership shares the same printed membership number, so
+    the number is never entered on the card itself — a new card inherits the
+    membership number when one has been assigned.
+    """
     data = request.get_json() or {}
     role = str(data.get('role') or 'additional').strip().lower()
     if role not in CARD_ROLES:
         return jsonify({'success': False, 'error': 'Card role must be primary or additional.'}), 400
-
-    raw_number = data.get('card_number')
-    try:
-        card_number = normalise_card_number(raw_number) if raw_number not in (None, '') else None
-    except ValueError as exc:
-        return jsonify({'success': False, 'error': str(exc)}), 400
 
     db = next(get_db())
     try:
@@ -413,9 +460,8 @@ def add_membership_card(admin_user, user_id):
         membership = ensure_membership_for_user(db, target_user)
         if role == 'primary' and any(card.card_role == 'primary' for card in membership.cards):
             return jsonify({'success': False, 'error': 'This membership already has a primary card. Edit or replace it instead.'}), 400
-        if card_number and db.query(MembershipCard).filter(MembershipCard.card_number == card_number).first():
-            return jsonify({'success': False, 'error': 'That physical card number is already in use.'}), 400
 
+        card_number = membership.membership_number
         card = MembershipCard(
             membership_id=membership.id,
             card_role=role,
@@ -428,7 +474,7 @@ def add_membership_card(admin_user, user_id):
         db.add(card)
         db.commit()
         db.refresh(card)
-        return jsonify({'success': True, 'message': 'Membership card added.', 'card': card_summary(card, include_full_number=True)})
+        return jsonify({'success': True, 'message': 'Membership card added. It shares the membership number.', 'card': card_summary(card, include_full_number=True)})
     except Exception as exc:
         db.rollback()
         logger.error('Error adding membership card for user %s: %s', user_id, exc, exc_info=True)
@@ -450,28 +496,24 @@ def update_membership_card(admin_user, card_id):
 
         if 'card_number' in data:
             raw_number = data.get('card_number')
+            membership = card.membership
             if raw_number in (None, ''):
-                if card.linked_user_id:
-                    return jsonify({'success': False, 'error': 'Unlink or retire this card before clearing its number.'}), 400
+                if membership and any(c.linked_user_id for c in membership.cards):
+                    return jsonify({'success': False, 'error': 'Unlink or retire the cards before clearing the membership number.'}), 400
+                if membership:
+                    membership.membership_number = None
                 card.card_number = None
-                if card.state not in {'lost', 'replaced', 'retired'}:
-                    card.state = 'pending_assignment'
-                    card.issued_at = None
+                for sibling in (membership.cards if membership else [card]):
+                    sibling.card_number = None
+                    if sibling.state not in {'lost', 'replaced', 'retired'}:
+                        sibling.state = 'pending_assignment'
+                        sibling.issued_at = None
             else:
                 try:
-                    card_number = normalise_card_number(raw_number)
+                    set_membership_number(db, membership, raw_number)
                 except ValueError as exc:
+                    db.rollback()
                     return jsonify({'success': False, 'error': str(exc)}), 400
-                duplicate = db.query(MembershipCard).filter(
-                    MembershipCard.card_number == card_number,
-                    MembershipCard.id != card.id,
-                ).first()
-                if duplicate:
-                    return jsonify({'success': False, 'error': 'That physical card number is already in use.'}), 400
-                card.card_number = card_number
-                if card.state == 'pending_assignment':
-                    card.state = 'issued'
-                    card.issued_at = utcnow_naive()
 
         if 'role' in data:
             role = str(data.get('role') or '').strip().lower()
