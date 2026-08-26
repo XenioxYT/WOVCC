@@ -12,12 +12,14 @@ from flask import Flask, render_template, send_from_directory, jsonify, request
 from flask_cors import CORS
 import os
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import hashlib
 import glob
+from mimetypes import guess_type
 from markupsafe import Markup
 import bleach
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
+from xml.sax.saxutils import escape as xml_escape
 
 # Import application modules
 from database import init_db
@@ -553,6 +555,11 @@ def serve_assets(filename):
     """Serve asset files (images, etc) from assets directory with caching"""
     assets_dir = os.path.join(os.path.dirname(__file__), '..', 'assets')
     response = send_from_directory(assets_dir, filename)
+    # Some minimal Linux images do not register WebP in the system MIME map.
+    # Social crawlers should receive an explicit image content type.
+    content_type = 'image/webp' if filename.lower().endswith('.webp') else guess_type(filename)[0]
+    if content_type:
+        response.headers['Content-Type'] = content_type
     # Cache for 1 year (aggressive caching for images)
     response.cache_control.max_age = 31536000
     response.cache_control.public = True
@@ -564,6 +571,9 @@ def serve_uploads(filename):
     """Serve uploaded files (event images, etc) from uploads directory"""
     uploads_dir = os.path.join(os.path.dirname(__file__), 'uploads')
     response = send_from_directory(uploads_dir, filename)
+    content_type = 'image/webp' if filename.lower().endswith('.webp') else guess_type(filename)[0]
+    if content_type:
+        response.headers['Content-Type'] = content_type
     # Cache for 1 hour (moderate caching for user uploads)
     response.cache_control.max_age = 3600
     response.cache_control.public = True
@@ -608,77 +618,71 @@ Sitemap: {}/sitemap.xml
 
 @app.route('/sitemap.xml')
 def sitemap():
-    """Dynamic XML sitemap for search engines (Google Search Console compatible)"""
+    """Return a compact sitemap with only trustworthy modification dates."""
     from database import get_db, Event
-    from datetime import datetime, timezone
-    
-    # Use SITE_BASE_URL for consistent canonical URLs
+    from time_utils import local_day_bounds
+
     base_url = SITE_BASE_URL or request.url_root.rstrip('/')
-    
-    # Static pages with their priorities and change frequencies
-    static_pages = [
-        {'url': '/', 'priority': '1.0', 'changefreq': 'daily'},
-        {'url': '/events', 'priority': '0.9', 'changefreq': 'daily'},
-        {'url': '/matches', 'priority': '0.8', 'changefreq': 'daily'},
-        {'url': '/join', 'priority': '0.7', 'changefreq': 'monthly'},
-        {'url': '/contact', 'priority': '0.6', 'changefreq': 'monthly'},
-        {'url': '/privacy', 'priority': '0.3', 'changefreq': 'yearly'},
+
+    # Do not publish fabricated lastmod values. Static pages are omitted from
+    # lastmod because this application does not track their content history.
+    static_paths = [
+        '/',
+        '/events',
+        '/matches',
+        '/senior-cricket-wickersley',
+        '/womens-cricket-rotherham',
+        '/junior-cricket-wickersley',
+        '/clubhouse-hire-wickersley',
+        '/join',
+        '/contact',
+        '/privacy',
     ]
-    
-    # Build XML
+
     xml_parts = ['<?xml version="1.0" encoding="UTF-8"?>']
     xml_parts.append('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
-    
-    # Current timestamp for static pages
-    now_dt = datetime.now(timezone.utc)
-    now = now_dt.strftime('%Y-%m-%d')
-    
-    # Add static pages
-    for page in static_pages:
-        xml_parts.append('  <url>')
-        xml_parts.append(f'    <loc>{base_url}{page["url"]}</loc>')
-        xml_parts.append(f'    <lastmod>{now}</lastmod>')
-        xml_parts.append(f'    <changefreq>{page["changefreq"]}</changefreq>')
-        xml_parts.append(f'    <priority>{page["priority"]}</priority>')
-        xml_parts.append('  </url>')
-    
-    # Add dynamic event pages
+
+    for path in static_paths:
+        xml_parts.extend([
+            '  <url>',
+            f'    <loc>{xml_escape(base_url + path)}</loc>',
+            '  </url>',
+        ])
+
     try:
         db = next(get_db())
         try:
-            # Get all published events (both upcoming and past for SEO)
-            events = db.query(Event).filter(Event.is_published == True).all()
-            logger.info(f"Sitemap: Found {len(events)} published events")
-            
+            today_start, _today_end = local_day_bounds()
+            recent_cutoff = today_start - timedelta(days=90)
+            # Keep upcoming events and recent/updated recaps discoverable. Very
+            # old unmodified announcements remain accessible but are not given
+            # ongoing sitemap prominence.
+            events = db.query(Event).filter(
+                Event.is_published == True,
+                (
+                    (Event.date >= recent_cutoff)
+                    | (Event.updated_at >= recent_cutoff)
+                    | (Event.created_at >= recent_cutoff)
+                )
+            ).order_by(Event.date.asc()).all()
+            logger.info(f"Sitemap: Found {len(events)} current or recently updated events")
+
             for event in events:
                 try:
-                    # Use updated_at or created_at for lastmod
                     lastmod = event.updated_at or event.created_at
-                    lastmod_str = lastmod.strftime('%Y-%m-%d') if lastmod else now
-                    
-                    # Determine priority based on whether event is upcoming
-                    # Handle timezone-naive dates safely
-                    event_date = event.date
-                    is_upcoming = False
-                    if event_date:
-                        # Make comparison timezone-safe
-                        if event_date.tzinfo is None:
-                            # Naive datetime - compare with naive
-                            is_upcoming = event_date > datetime.utcnow()
-                        else:
-                            # Aware datetime - compare with aware
-                            is_upcoming = event_date > now_dt
-                    
-                    priority = '0.7' if is_upcoming else '0.5'
-                    
-                    # Use SEO-friendly slug URL if available, otherwise fall back to ID
-                    event_url = f"{base_url}/events/{event.slug}" if event.slug else f"{base_url}/events/{event.id}"
-                    
+                    if lastmod:
+                        if lastmod.tzinfo is None:
+                            lastmod = lastmod.replace(tzinfo=timezone.utc)
+                        lastmod_str = lastmod.astimezone(timezone.utc).isoformat(timespec='seconds')
+                    else:
+                        lastmod_str = None
+
+                    event_identifier = quote(str(event.slug or event.id), safe='')
+                    event_url = f"{base_url}/events/{event_identifier}"
                     xml_parts.append('  <url>')
-                    xml_parts.append(f'    <loc>{event_url}</loc>')
-                    xml_parts.append(f'    <lastmod>{lastmod_str}</lastmod>')
-                    xml_parts.append(f'    <changefreq>daily</changefreq>')
-                    xml_parts.append(f'    <priority>{priority}</priority>')
+                    xml_parts.append(f'    <loc>{xml_escape(event_url)}</loc>')
+                    if lastmod_str:
+                        xml_parts.append(f'    <lastmod>{xml_escape(lastmod_str)}</lastmod>')
                     xml_parts.append('  </url>')
                 except Exception as event_error:
                     logger.error(f"Error processing event {event.id} for sitemap: {event_error}")
@@ -687,17 +691,13 @@ def sitemap():
             db.close()
     except Exception as e:
         logger.error(f"Error fetching events for sitemap: {e}", exc_info=True)
-    
+
     xml_parts.append('</urlset>')
-    
-    xml_content = '\n'.join(xml_parts)
-    
     response = app.response_class(
-        response=xml_content,
+        response='\n'.join(xml_parts),
         status=200,
         mimetype='application/xml'
     )
-    # Allow caching for 1 hour
     response.cache_control.max_age = 3600
     response.cache_control.public = True
     return response

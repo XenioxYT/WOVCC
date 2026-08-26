@@ -1,35 +1,33 @@
 {% extends "layout.html" %}
 
-{% block title %}{% if event %}{{ event.title }} | WOVCC{% else %}Event | WOVCC{% endif %}{% endblock %}
+{% set event_path = '/events/' ~ (event.slug if event and event.slug else event.id if event else '') %}
+{% set event_url = site_base_url ~ event_path %}
+{% if event and event.image_url %}
+{% set event_image_url = event.image_url if event.image_url[:4] == 'http' else site_base_url ~ event.image_url %}
+{% else %}
+{% set event_image_url = site_base_url ~ '/assets/social-default.webp' %}
+{% endif %}
+
+{% block title %}{% if event %}{{ event.title }} | WOVCC{% else %}Event not found | WOVCC{% endif %}{% endblock %}
 
 {% block description %}{% if event %}{{ event.short_description }} | Event at Wickersley Old Village Cricket Club{% if
-event.date_display %} on {{ event.date_display }}{% endif %}.{% else %}Event details for Wickersley Old Village Cricket
-Club{% endif %}{% endblock %}
+ event.date_display %} on {{ event.date_display }}{% endif %}.{% else %}The requested WOVCC event could not be found.{% endif %}{% endblock %}
 
-{% block og_type %}{% if event %}event{% else %}website{% endif %}{% endblock %}
+{% block robots %}{% if not event or event.is_stale %}noindex, follow{% else %}index, follow, max-image-preview:large{% endif %}{% endblock %}
 
-{% block og_title %}{% if event %}{{ event.title }} - WOVCC Event{% else %}Event Details - WOVCC{% endif %}{% endblock
-%}
+{% block og_type %}website{% endblock %}
+{% block og_title %}{% if event %}{{ event.title }} at WOVCC{% else %}Event not found | WOVCC{% endif %}{% endblock %}
+{% block og_description %}{% if event %}{{ event.short_description }}{% else %}The requested WOVCC event could not be found.{% endif %}{% endblock %}
+{% block og_image %}{{ event_image_url }}{% endblock %}
+{% block og_image_secure_url %}{{ event_image_url }}{% endblock %}
+{% block og_image_properties %}{% endblock %}
+{% block og_image_alt %}{% if event %}{{ event.title }} at Wickersley Old Village Cricket Club{% else %}Wickersley Old Village Cricket Club ground and clubhouse{% endif %}{% endblock %}
 
-{% block og_description %}{% if event %}{{ event.short_description }}{% else %}Event details for Wickersley Old Village
-Cricket Club{% endif %}{% endblock %}
-
-{% block og_image %}{% if event and event.image_url %}{{ site_base_url }}{{ event.image_url }}{% else %}{{ site_base_url
-}}/assets/logo.webp{% endif %}{% endblock %}
-{% block og_image_alt %}{% if event %}{{ event.title }} event at WOVCC{% else %}WOVCC Event{% endif %}{% endblock %}
-
-{% block twitter_card %}{% if event and event.image_url %}summary_large_image{% else %}summary{% endif %}{% endblock %}
-
-{% block twitter_title %}{% if event %}{{ event.title }} - WOVCC Event{% else %}Event Details - WOVCC{% endif %}{%
-endblock %}
-
-{% block twitter_description %}{% if event %}{{ event.short_description }}{% else %}Event details for Wickersley Old
-Village Cricket Club{% endif %}{% endblock %}
-
-{% block twitter_image %}{% if event and event.image_url %}{{ site_base_url }}{{ event.image_url }}{% else %}{{
-site_base_url }}/assets/logo.webp{% endif %}{% endblock %}
-{% block twitter_image_alt %}{% if event %}{{ event.title }} event at WOVCC{% else %}WOVCC Event{% endif %}{% endblock
-%}
+{% block twitter_card %}summary_large_image{% endblock %}
+{% block twitter_title %}{% if event %}{{ event.title }} at WOVCC{% else %}Event not found | WOVCC{% endif %}{% endblock %}
+{% block twitter_description %}{% if event %}{{ event.short_description }}{% else %}The requested WOVCC event could not be found.{% endif %}{% endblock %}
+{% block twitter_image %}{{ event_image_url }}{% endblock %}
+{% block twitter_image_alt %}{% if event %}{{ event.title }} at Wickersley Old Village Cricket Club{% else %}Wickersley Old Village Cricket Club ground and clubhouse{% endif %}{% endblock %}
 
 {% block breadcrumb_items %}
 ,{
@@ -45,37 +43,37 @@ site_base_url }}/assets/logo.webp{% endif %}{% endblock %}
 ,{
 "@type": "ListItem",
 "position": 3,
-"name": "{{ event.title | e }}",
+"name": {{ event.title | tojson }},
 "item": {
 "@type": "WebPage",
-"@id": "{{ site_base_url }}/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}"
+"@id": {{ event_url | tojson }}
 }
 }
 {% endif %}
 {% endblock %}
 
-{% block canonical %}{% if event and event.slug %}{{ site_base_url }}/events/{{ event.slug }}{% elif event %}{{
-site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% endif %}{% endblock %}
+{% block canonical %}{% if event %}{{ event_url }}{% else %}{{ site_base_url }}/events{% endif %}{% endblock %}
 
 {% block extra_css %}
-{% if event %}
+{% if event and not event.is_stale %}
 <!-- Schema.org Event structured data for Google rich results -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "Event",
-  "name": "{{ event.title | e }}",
-  "description": "{{ event.short_description | e }}",
-  "url": "{{ site_base_url }}/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}",
-  {% if event.date %}"startDate": "{{ event.date }}{% if event.time %}T{{ event.time }}{% endif %}",{% endif %}
-  {% if event.image_url %}"image": "{{ site_base_url }}{{ event.image_url }}",{% endif %}
+  "name": {{ event.title | tojson }},
+  "description": {{ event.short_description | tojson }},
+  "url": {{ event_url | tojson }},
+  {% if event.start_datetime_iso %}"startDate": {{ event.start_datetime_iso | tojson }},{% endif %}
+  "image": [{{ event_image_url | tojson }}],
   "location": {
     "@type": "Place",
-    "name": "{% if event.location %}{{ event.location | e }}{% else %}Wickersley Old Village Cricket Club{% endif %}",
+    "name": {{ (event.location or 'Wickersley Old Village Cricket Club') | tojson }},
     "address": {
       "@type": "PostalAddress",
       "streetAddress": "Northfield Lane",
-      "addressLocality": "Wickersley, Rotherham",
+      "addressLocality": "Wickersley",
+      "addressRegion": "South Yorkshire",
       "postalCode": "S66 2HL",
       "addressCountry": "GB"
     }
@@ -83,9 +81,9 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
   "organizer": {
     "@type": "Organization",
     "name": "Wickersley Old Village Cricket Club",
-    "url": "{{ site_base_url }}"
+    "url": {{ site_base_url | tojson }}
   },
-  "eventStatus": "https://schema.org/EventScheduled",
+  "eventStatus": "https://schema.org/{% if event.is_past %}EventCompleted{% else %}EventScheduled{% endif %}",
   "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode"
 }
 </script>

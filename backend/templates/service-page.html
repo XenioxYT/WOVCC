@@ -1,0 +1,103 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ service.title }}{% endblock %}
+{% block description %}{{ service.description }}{% endblock %}
+{% block og_title %}{{ service.heading }} | WOVCC{% endblock %}
+{% block og_description %}{{ service.description }}{% endblock %}
+{% block og_image_alt %}Wickersley Old Village Cricket Club ground and clubhouse{% endblock %}
+{% block twitter_title %}{{ service.heading }} | WOVCC{% endblock %}
+{% block twitter_description %}{{ service.description }}{% endblock %}
+{% block twitter_image_alt %}Wickersley Old Village Cricket Club ground and clubhouse{% endblock %}
+
+{% block breadcrumb_items %}
+,{
+  "@type": "ListItem",
+  "position": 2,
+  "name": {{ service.heading | tojson }},
+  "item": {
+    "@type": "WebPage",
+    "@id": {{ (site_base_url ~ request.path) | tojson }}
+  }
+}
+{% endblock %}
+
+{% block extra_css %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Service",
+  "@id": {{ (site_base_url ~ request.path ~ '#service') | tojson }},
+  "name": {{ service.heading | tojson }},
+  "description": {{ service.description | tojson }},
+  "serviceType": {{ service.service_type | tojson }},
+  "url": {{ (site_base_url ~ request.path) | tojson }},
+  "provider": {
+    "@id": {{ (site_base_url ~ '/#organization') | tojson }}
+  },
+  "areaServed": [
+    {"@type": "Place", "name": "Wickersley"},
+    {"@type": "Place", "name": "Rotherham"},
+    {"@type": "AdministrativeArea", "name": "South Yorkshire"}
+  ]
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<section class="hero page-hero service-hero">
+  <div class="hero-content">
+    <p class="service-eyebrow">Wickersley Old Village Cricket Club</p>
+    <h1>{{ service.heading }}</h1>
+    <p>{{ service.subheading }}</p>
+  </div>
+</section>
+
+<section class="section service-page-section">
+  <div class="container">
+    <div class="service-page-intro">
+      <p>{{ service.intro }}</p>
+    </div>
+
+    <div class="service-facts" aria-label="Key information">
+      {% for fact in service.facts %}
+      <div class="service-fact card">
+        <span class="service-fact-mark" aria-hidden="true">✓</span>
+        <strong>{{ fact }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="service-page-grid">
+      {% for section in service.sections %}
+      <article class="service-page-card card">
+        <h2>{{ section.title }}</h2>
+        <p>{{ section.body }}</p>
+      </article>
+      {% endfor %}
+    </div>
+
+    <section class="service-faqs" aria-labelledby="service-faq-heading">
+      <h2 id="service-faq-heading">Common questions</h2>
+      {% for faq in service.faqs %}
+      <details class="service-faq">
+        <summary>{{ faq.question }}</summary>
+        <p>{{ faq.answer }}</p>
+      </details>
+      {% endfor %}
+    </section>
+
+    <section class="service-page-cta" aria-labelledby="service-cta-heading">
+      <h2 id="service-cta-heading">{{ service.cta_title }}</h2>
+      <p>{{ service.cta_text }}</p>
+      <a class="btn btn-primary" href="{{ service.cta_href }}">{{ service.cta_label }}</a>
+    </section>
+
+    <nav class="service-related-links" aria-label="Related WOVCC pages">
+      <a href="/matches">Fixtures &amp; results</a>
+      <a href="/events">Club events</a>
+      <a href="/join">Membership</a>
+      <a href="/contact">Contact WOVCC</a>
+    </nav>
+  </div>
+</section>
+{% endblock %}

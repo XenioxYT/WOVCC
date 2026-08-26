@@ -8,13 +8,12 @@ Clubhouse available for private functions and celebrations. Join for just £15/y
 Wickersley S66 2HL.{% endblock
 %}
 
-{% block og_image %}{{ site_base_url }}/assets/banner.webp{% endblock %}
-{% block og_image_width %}1200{% endblock %}
-{% block og_image_height %}630{% endblock %}
+{% block og_image %}{{ site_base_url }}/assets/social-default.webp{% endblock %}
+{% block og_image_secure_url %}{{ site_base_url }}/assets/social-default.webp{% endblock %}
 {% block og_image_alt %}Wickersley Old Village Cricket Club ground and clubhouse{% endblock %}
 
 {% block twitter_card %}summary_large_image{% endblock %}
-{% block twitter_image %}{{ site_base_url }}/assets/banner.webp{% endblock %}
+{% block twitter_image %}{{ site_base_url }}/assets/social-default.webp{% endblock %}
 {% block twitter_image_alt %}Wickersley Old Village Cricket Club ground and clubhouse{% endblock %}
 
 {% block breadcrumb_schema %}
@@ -23,36 +22,39 @@ Wickersley S66 2HL.{% endblock
 
 {% block extra_css %}
 <!-- Schema.org structured data for homepage events and venue hire -->
-{% if has_upcoming_events or has_today_events %}
+{% if homepage_events and homepage_events|length > 0 %}
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "ItemList",
-  "name": "Upcoming Events at Wickersley Old Village Cricket Club",
-  "numberOfItems": {{ (today_events + upcoming_events)|length }},
+  "name": "Upcoming events at Wickersley Old Village Cricket Club",
+  "numberOfItems": {{ homepage_events|length }},
   "itemListElement": [
-    {% for event in (today_events if has_today_events else upcoming_events)[:3] %}
+    {% for event in homepage_events %}
     {
       "@type": "ListItem",
       "position": {{ loop.index }},
       "item": {
         "@type": "Event",
-        "name": "{{ event.title | e }}",
-        "description": "{{ event.short_description | e }}",
-        {% if event.date %}"startDate": "{{ event.date }}",{% endif %}
-        {% if event.image_url %}"image": "{{ site_base_url }}{{ event.image_url }}",{% endif %}
-        "url": "{{ site_base_url }}/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}",
+        "name": {{ event.title | tojson }},
+        "description": {{ event.short_description | tojson }},
+        {% if event.start_datetime_iso %}"startDate": {{ event.start_datetime_iso | tojson }},{% endif %}
+        {% if event.image_url %}"image": [{{ (site_base_url ~ event.image_url) | tojson }}],{% else %}"image": [{{ (site_base_url ~ '/assets/social-default.webp') | tojson }}],{% endif %}
+        "url": {{ (site_base_url ~ '/events/' ~ (event.slug if event.slug else event.id)) | tojson }},
         "location": {
           "@type": "Place",
-          "name": "{% if event.location %}{{ event.location | e }}{% else %}Wickersley Old Village Cricket Club{% endif %}",
+          "name": {{ (event.location or 'Wickersley Old Village Cricket Club') | tojson }},
           "address": {
             "@type": "PostalAddress",
             "streetAddress": "Northfield Lane",
-            "addressLocality": "Wickersley, Rotherham",
+            "addressLocality": "Wickersley",
+            "addressRegion": "South Yorkshire",
             "postalCode": "S66 2HL",
             "addressCountry": "GB"
           }
-        }
+        },
+        "eventStatus": "https://schema.org/EventScheduled",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode"
       }
     }{% if not loop.last %},{% endif %}
     {% endfor %}
@@ -347,7 +349,7 @@ Wickersley S66 2HL.{% endblock
           {{ snippets.get('homepage_functions_text', 'Looking for a venue for your next celebration? A section of our
           clubhouse can be reserved for private functions. With a licensed bar, ample parking, DJ facilities
           available, and a welcoming atmosphere, WOVCC is
-          the perfect venue for birthday parties, wakes, and special occasions. <a href="/contact"
+          the perfect venue for birthday parties, wakes, and special occasions. <a href="/clubhouse-hire-wickersley"
             style="color: white; text-decoration: underline;">Contact us for details.</a>')|safe }}
         </p>
       </div>
@@ -389,6 +391,13 @@ Wickersley S66 2HL.{% endblock
       <p>{{ snippets.get('homepage_about_p4', "Join WOVCC for just £15 (first year) and enjoy drink discounts, member
         benefits, and access to exclusive content. Renewals are £10/year. Thank you to all our members, guests and
         sponsors for making each season a great success.") }}</p>
+
+      <p class="homepage-related-links">
+        Explore <a href="/senior-cricket-wickersley">senior cricket</a>,
+        <a href="/womens-cricket-rotherham">women's cricket</a>,
+        <a href="/junior-cricket-wickersley">junior cricket</a> and
+        <a href="/clubhouse-hire-wickersley">clubhouse hire in Wickersley</a>.
+      </p>
     </div>
   </div>
 </section>

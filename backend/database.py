@@ -200,6 +200,11 @@ class Event(Base):
     
     # Self-referential relationship for recurring events
     parent_event = relationship('Event', remote_side=[id], backref='recurring_instances')
+
+    def _event_start_iso(self):
+        """Return the event start in the club timezone for structured data."""
+        from time_utils import event_start_iso
+        return event_start_iso(self.date, self.time)
     
     def to_dict(self, include_sensitive=False, summary=False):
         """Convert event to a public or administrative dictionary.
@@ -214,6 +219,7 @@ class Event(Base):
             'title': self.title,
             'short_description': self.short_description,
             'date': self.date.isoformat() if self.date else None,
+            'start_datetime_iso': self._event_start_iso(),
             'date_display': self.date.strftime('%A, %d %B %Y') if self.date else None,
             'time': self.time,
             'image_url': self.image_url,

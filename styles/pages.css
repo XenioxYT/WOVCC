@@ -4045,3 +4045,146 @@ body>*:not(.navbar):not(.newsletter-section):not(.footer) {
   border-color: var(--accent-color) !important;
   border-width: 2px !important;
 }
+
+/* =========================================
+   SEO SERVICE LANDING PAGES
+   ========================================= */
+
+.service-hero .service-eyebrow {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.88;
+}
+
+.service-page-section {
+  padding-top: 3.5rem;
+}
+
+.service-page-intro {
+  max-width: 820px;
+  margin: 0 auto 2rem;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+
+.service-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0 auto 3rem;
+  max-width: 1080px;
+}
+
+.service-fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 1.25rem;
+  color: var(--text-dark);
+}
+
+.service-fact-mark {
+  flex: 0 0 auto;
+  color: var(--accent-color);
+  font-weight: 800;
+}
+
+.service-page-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  max-width: 1080px;
+  margin: 0 auto 3rem;
+}
+
+.service-page-card {
+  padding: 1.75rem;
+}
+
+.service-page-card h2,
+.service-faqs h2,
+.service-page-cta h2 {
+  margin: 0 0 0.75rem;
+  color: var(--primary-color);
+}
+
+.service-page-card p,
+.service-faq p,
+.service-page-cta p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.75;
+}
+
+.service-faqs {
+  max-width: 900px;
+  margin: 0 auto 3rem;
+}
+
+.service-faqs h2 {
+  text-align: center;
+  margin-bottom: 1.25rem;
+}
+
+.service-faq {
+  border-top: 1px solid var(--border-color);
+  padding: 1rem 0;
+}
+
+.service-faq:last-child {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.service-faq summary {
+  cursor: pointer;
+  color: var(--text-dark);
+  font-weight: 700;
+}
+
+.service-faq p {
+  padding: 0.75rem 1.5rem 0 0;
+}
+
+.service-page-cta {
+  max-width: 820px;
+  margin: 0 auto 2rem;
+  padding: 2rem;
+  border-radius: 12px;
+  background: var(--secondary-bg);
+  text-align: center;
+}
+
+.service-page-cta .btn {
+  margin-top: 1.25rem;
+}
+
+.service-related-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.service-related-links a {
+  color: var(--accent-color);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .service-facts,
+  .service-page-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .service-page-section {
+    padding-top: 2.5rem;
+  }
+}

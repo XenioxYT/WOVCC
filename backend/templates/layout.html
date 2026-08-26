@@ -9,7 +9,7 @@
   <title>{% block title %}WOVCC | Wickersley Old Village Cricket Club{% endblock %}</title>
 
   <!-- Robots Meta Tag -->
-  <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
+  <meta name="robots" content="{% block robots %}index, follow, max-image-preview:large{% endblock %}">
 
   <!-- Additional SEO Meta Tags -->
   <meta name="author" content="Wickersley Old Village Cricket Club">
@@ -19,8 +19,8 @@
   <!-- Geo Meta Tags (Local SEO) -->
   <meta name="geo.region" content="GB-SYK">
   <meta name="geo.placename" content="Wickersley, Rotherham">
-  <meta name="geo.position" content="53.4147;-1.2978">
-  <meta name="ICBM" content="53.4147, -1.2978">
+  <meta name="geo.position" content="53.4234298;-1.2834018">
+  <meta name="ICBM" content="53.4234298, -1.2834018">
 
   <!-- Favicons -->
   <link rel="icon" type="image/webp" href="/assets/logo_favicon.webp">
@@ -30,29 +30,34 @@
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="{% block og_type %}website{% endblock %}">
-  <meta property="og:url" content="{{ request.url }}">
+  <meta property="og:url" content="{{ site_base_url }}{{ request.path }}">
   <meta property="og:title" content="{% block og_title %}{{ self.title() }}{% endblock %}">
   <meta property="og:description" content="{% block og_description %}{{ self.description() }}{% endblock %}">
-  <meta property="og:image" content="{% block og_image %}{{ site_base_url }}/assets/logo.webp{% endblock %}">
-  <meta property="og:image:width" content="{% block og_image_width %}400{% endblock %}">
-  <meta property="og:image:height" content="{% block og_image_height %}400{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}{{ site_base_url }}/assets/social-default.webp{% endblock %}">
+  <meta property="og:image:secure_url" content="{% block og_image_secure_url %}{{ site_base_url }}/assets/social-default.webp{% endblock %}">
+  {% block og_image_properties %}
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="675">
+  <meta property="og:image:type" content="image/webp">
+  {% endblock %}
   <meta property="og:image:alt"
-    content="{% block og_image_alt %}Wickersley Old Village Cricket Club Logo{% endblock %}">
+    content="{% block og_image_alt %}Wickersley Old Village Cricket Club ground and clubhouse{% endblock %}">
   <meta property="og:site_name" content="Wickersley Old Village Cricket Club">
   <meta property="og:locale" content="en_GB">
 
   <!-- Twitter -->
-  <meta name="twitter:card" content="{% block twitter_card %}summary{% endblock %}">
+  <meta name="twitter:card" content="{% block twitter_card %}summary_large_image{% endblock %}">
   <meta name="twitter:site" content="@wickersleyovcc">
   <meta name="twitter:creator" content="@wickersleyovcc">
   <meta name="twitter:title" content="{% block twitter_title %}{{ self.title() }}{% endblock %}">
   <meta name="twitter:description" content="{% block twitter_description %}{{ self.description() }}{% endblock %}">
-  <meta name="twitter:image" content="{% block twitter_image %}{{ site_base_url }}/assets/logo.webp{% endblock %}">
+  <meta name="twitter:image" content="{% block twitter_image %}{{ site_base_url }}/assets/social-default.webp{% endblock %}">
   <meta name="twitter:image:alt"
-    content="{% block twitter_image_alt %}Wickersley Old Village Cricket Club Logo{% endblock %}">
+    content="{% block twitter_image_alt %}Wickersley Old Village Cricket Club ground and clubhouse{% endblock %}">
 
   <!-- Canonical URL -->
   <link rel="canonical" href="{% block canonical %}{{ site_base_url }}{{ request.path }}{% endblock %}">
+  <link rel="alternate" type="application/atom+xml" title="WOVCC news and events" href="{{ site_base_url }}/feed.xml">
 
   <!-- Preconnect to external domains -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,6 +77,7 @@
     "url": "{{ site_base_url }}",
     "logo": "{{ site_base_url }}/assets/logo.webp",
     "image": "{{ site_base_url }}/assets/banner.webp",
+    "hasMap": "https://maps.google.com/?cid=18313954801618637292&g_mp=CidVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAIYBCAA",
     "description": "Community cricket club in Wickersley, Rotherham offering ECB Premier League Cricket, Women's Cricket, and Junior Cricket including Dynamos and All Stars programmes.",
     "sport": "Cricket",
     "foundingDate": "1900",
@@ -85,8 +91,8 @@
     },
     "geo": {
       "@type": "GeoCoordinates",
-      "latitude": 53.4147,
-      "longitude": -1.2978
+      "latitude": 53.4234298,
+      "longitude": -1.2834018
     },
     "telephone": "+441709700536",
     "email": "wovcc10@gmail.com",

@@ -8,6 +8,7 @@ calendar comparisons are made against the Europe/London calendar day.
 from __future__ import annotations
 
 import os
+import re
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -46,6 +47,43 @@ def calendar_date(value: date | datetime | None) -> date | None:
             return value.astimezone(SITE_TIMEZONE).date()
         return value.date()
     return value
+
+
+def event_start_iso(event_date: date | datetime | None, event_time: str | None = None) -> str | None:
+    """Return an ISO-8601 local start value for event structured data.
+
+    Event.date is stored as a calendar date and Event.time is a separate
+    administrator-entered value. When a recognised time is available, include
+    the correct Europe/London offset. If the time is missing or not parseable,
+    return the date only rather than inventing midnight.
+    """
+    day = calendar_date(event_date)
+    if day is None:
+        return None
+
+    raw_time = (event_time or "").strip().upper()
+    match = re.fullmatch(r"(\d{1,2}):(\d{2})(?:\s*([AP]M))?", raw_time)
+    if not match:
+        return day.isoformat()
+
+    hour = int(match.group(1))
+    minute = int(match.group(2))
+    meridiem = match.group(3)
+    if meridiem:
+        if hour < 1 or hour > 12:
+            return day.isoformat()
+        if meridiem == "AM":
+            hour = 0 if hour == 12 else hour
+        else:
+            hour = 12 if hour == 12 else hour + 12
+    elif hour > 23:
+        return day.isoformat()
+
+    if minute > 59:
+        return day.isoformat()
+
+    local_start = datetime.combine(day, time(hour, minute), tzinfo=SITE_TIMEZONE)
+    return local_start.isoformat(timespec="seconds")
 
 
 def parse_calendar_datetime(value: str) -> datetime:

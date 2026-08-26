@@ -8,13 +8,9 @@ upcoming_events[1].title }}{% endif %} and more.{% else %}Discover events and ac
 Cricket Club - social events, cricket matches, fundraisers, and community gatherings in Rotherham, South Yorkshire.{%
 endif %}{% endblock %}
 
-{% block og_image %}{% if upcoming_events and upcoming_events|length > 0 and upcoming_events[0].image_url %}{{
-site_base_url }}{{ upcoming_events[0].image_url }}{% else %}{{ site_base_url }}/assets/banner.webp{% endif %}{% endblock
-%}
+{% block og_image_alt %}Upcoming events at Wickersley Old Village Cricket Club{% endblock %}
 {% block twitter_card %}summary_large_image{% endblock %}
-{% block twitter_image %}{% if upcoming_events and upcoming_events|length > 0 and upcoming_events[0].image_url %}{{
-site_base_url }}{{ upcoming_events[0].image_url }}{% else %}{{ site_base_url }}/assets/banner.webp{% endif %}{% endblock
-%}
+{% block twitter_image_alt %}Upcoming events at Wickersley Old Village Cricket Club{% endblock %}
 
 {% block breadcrumb_items %}
 ,{
@@ -29,34 +25,35 @@ site_base_url }}{{ upcoming_events[0].image_url }}{% else %}{{ site_base_url }}/
 {% endblock %}
 
 {% block extra_css %}
-{% if all_events and all_events|length > 0 %}
+{% if schema_events and schema_events|length > 0 %}
 <!-- Schema.org Event List structured data for Google rich results -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "ItemList",
-  "name": "Events at Wickersley Old Village Cricket Club",
-  "description": "Events and activities at WOVCC in Rotherham",
-  "numberOfItems": {{ all_events|length }},
+  "name": "Upcoming events at Wickersley Old Village Cricket Club",
+  "description": "Upcoming events and activities at WOVCC in Rotherham",
+  "numberOfItems": {{ schema_events|length }},
   "itemListElement": [
-    {% for event in all_events %}
+    {% for event in schema_events %}
     {
       "@type": "ListItem",
       "position": {{ loop.index }},
       "item": {
         "@type": "Event",
-        "name": "{{ event.title | e }}",
-        "description": "{{ event.short_description | e }}",
-        {% if event.date %}"startDate": "{{ event.date }}",{% endif %}
-        {% if event.image_url %}"image": "{{ site_base_url }}{{ event.image_url }}",{% endif %}
-        "url": "{{ site_base_url }}/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}",
+        "name": {{ event.title | tojson }},
+        "description": {{ event.short_description | tojson }},
+        {% if event.start_datetime_iso %}"startDate": {{ event.start_datetime_iso | tojson }},{% endif %}
+        {% if event.image_url %}"image": [{{ (site_base_url ~ event.image_url) | tojson }}],{% else %}"image": [{{ (site_base_url ~ '/assets/social-default.webp') | tojson }}],{% endif %}
+        "url": {{ (site_base_url ~ '/events/' ~ (event.slug if event.slug else event.id)) | tojson }},
         "location": {
           "@type": "Place",
-          "name": "{% if event.location %}{{ event.location | e }}{% else %}Wickersley Old Village Cricket Club{% endif %}",
+          "name": {{ (event.location or 'Wickersley Old Village Cricket Club') | tojson }},
           "address": {
             "@type": "PostalAddress",
             "streetAddress": "Northfield Lane",
-            "addressLocality": "Wickersley, Rotherham",
+            "addressLocality": "Wickersley",
+            "addressRegion": "South Yorkshire",
             "postalCode": "S66 2HL",
             "addressCountry": "GB"
           }
@@ -64,8 +61,10 @@ site_base_url }}{{ upcoming_events[0].image_url }}{% else %}{{ site_base_url }}/
         "organizer": {
           "@type": "Organization",
           "name": "Wickersley Old Village Cricket Club",
-          "url": "{{ site_base_url }}"
-        }
+          "url": {{ site_base_url | tojson }}
+        },
+        "eventStatus": "https://schema.org/EventScheduled",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode"
       }
     }{% if not loop.last %},{% endif %}
     {% endfor %}
