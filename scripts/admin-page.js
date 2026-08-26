@@ -224,6 +224,9 @@
       if (tabName === 'dashboard' && window.AdminDashboard && typeof window.AdminDashboard.init === 'function') {
         window.AdminDashboard.init();
       }
+      if (tabName === 'users' && window.AdminUsers && typeof window.AdminUsers.initializeUsersTab === 'function') {
+        window.AdminUsers.initializeUsersTab();
+      }
       if (tabName === 'events' && window.AdminEvents && typeof window.AdminEvents.loadAdminEvents === 'function') {
         window.AdminEvents.loadAdminEvents();
       }

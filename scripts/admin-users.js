@@ -25,20 +25,18 @@
         }
     }
     
-    // Initialize when the users tab is clicked - supports both initial load and page transitions
+    // Initialize when the users tab is clicked - supports both initial load and page transitions.
+    // Delegated at document level so it survives SPA content replacement (element-level
+    // listeners on the original tab button are orphaned when the navigator swaps the DOM).
+    function handleUsersTabClick(event) {
+        const tab = event.target && event.target.closest ? event.target.closest('#users-tab') : null;
+        if (tab) initializeUsersTab();
+    }
+
     function setupUsersTabListener() {
-        const usersTab = document.getElementById('users-tab');
-        if (usersTab) {
-            console.log('Setting up users tab click listener');
-            // Remove any existing listener to avoid duplicates
-            usersTab.removeEventListener('click', initializeUsersTab);
-            usersTab.addEventListener('click', function() {
-                console.log('Users tab clicked');
-                initializeUsersTab();
-            });
-        } else {
-            console.warn('Users tab element not found');
-        }
+        if (!document.getElementById('users-tab')) return;
+        document.removeEventListener('click', handleUsersTabClick);
+        document.addEventListener('click', handleUsersTabClick);
     }
     
     // Setup on DOMContentLoaded
@@ -768,6 +766,7 @@
     // Export functions to global scope
     window.AdminUsers = {
         loadUsers: loadAdminUsers,
+        initializeUsersTab,
         applyFilter,
         applySearch,
         sortBy,
