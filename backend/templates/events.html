@@ -109,6 +109,45 @@
 </a>
 {% endmacro %}
 
+<!-- Happening Today Section: server-rendered when events are on today so the
+     section occupies its space from first paint and the page does not reflow
+     when the client hydrates the same container. -->
+{% if today_events and today_events|length > 0 %}
+<section class="section" id="today-section" style="padding-top: 2rem; padding-bottom: 2rem;">
+  <div class="container">
+    <div class="events-section-header" id="today-header" style="margin-bottom: 2rem;">
+      <h2 style="font-size: 1.75rem; margin: 0 0 0.5rem 0; font-weight: 700; color: var(--primary-color);">
+        Happening Today
+      </h2>
+      <p style="color: var(--text-secondary); margin: 0; font-size: 1rem;" id="today-count-text">
+        {% if today_count == 1 %}1 event happening right now!{% else %}{{ today_count }} events happening today!{% endif %}
+      </p>
+    </div>
+
+    <div id="today-events-container" class="events-grid">
+      {% for event in today_events %}{{ server_event_card(event) }}{% endfor %}
+    </div>
+  </div>
+</section>
+{% else %}
+<section class="section" id="today-section" style="padding-top: 2rem; padding-bottom: 2rem; display: none;">
+  <div class="container">
+    <div class="events-section-header" id="today-header" style="margin-bottom: 2rem;">
+      <h2 style="font-size: 1.75rem; margin: 0 0 0.5rem 0; font-weight: 700; color: var(--primary-color);">
+        Happening Today
+      </h2>
+      <p style="color: var(--text-secondary); margin: 0; font-size: 1rem;" id="today-count-text">
+        Events taking place today
+      </p>
+    </div>
+
+    <div id="today-events-container" class="events-grid">
+      <!-- Today's events will be loaded here by JavaScript -->
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% if upcoming_events and upcoming_events|length > 0 %}
 <section id="events-server-rendered" class="section" style="padding-top: 0; padding-bottom: 2rem;">
   <div class="container">
@@ -186,24 +225,6 @@
       <strong id="events-error-title">Events are temporarily unavailable.</strong>
       <span id="events-error-message">Please try again in a moment.</span>
       <button type="button" id="events-retry" class="btn btn-outline">Retry</button>
-    </div>
-  </div>
-</section>
-
-<!-- Happening Today Section (hidden by default) -->
-<section class="section" id="today-section" style="padding-top: 2rem; padding-bottom: 2rem; display: none;">
-  <div class="container">
-    <div class="events-section-header" id="today-header" style="margin-bottom: 2rem;">
-      <h2 style="font-size: 1.75rem; margin: 0 0 0.5rem 0; font-weight: 700; color: var(--primary-color);">
-        Happening Today
-      </h2>
-      <p style="color: var(--text-secondary); margin: 0; font-size: 1rem;" id="today-count-text">
-        Events taking place today
-      </p>
-    </div>
-
-    <div id="today-events-container" class="events-grid">
-      <!-- Today's events will be loaded here by JavaScript -->
     </div>
   </div>
 </section>

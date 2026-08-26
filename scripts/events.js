@@ -264,7 +264,10 @@
         skeletonSection.style.opacity = '1';
       }
       if (errorSection) errorSection.hidden = true;
-      hideAllSections();
+      // When the server-rendered content stays visible (no search/filter), keep the
+      // server-rendered "Happening Today" section visible too so the page never
+      // reflows; renderAllEvents() sets the final state for every section.
+      if (!preserveServerContent) hideAllSections();
       resetPaginationState();
 
       const query = eventQuery();

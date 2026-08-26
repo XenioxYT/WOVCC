@@ -275,8 +275,10 @@ def events():
 
     upcoming_events = []
     past_events = []
+    today_events = []
     upcoming_count = 0
     past_count = 0
+    today_count = 0
     event_categories = []
 
     # SEO_LIMIT: Only embed this many events in the HTML for schema.org markup.
@@ -287,17 +289,16 @@ def events():
     try:
         db = next(get_db())
         try:
-            today_start, _today_end = local_day_bounds()
+            today_start, today_end = local_day_bounds()
 
             # Use calendar-day boundaries rather than the current instant.
-            # Events dated today belong in the upcoming dataset all day.
+            # Events dated today are rendered server-side in the "Happening
+            # Today" section so the page does not reflow when the client
+            # hydrates; events from tomorrow on go to "Next at WOVCC".
             upcoming_query = db.query(Event).filter(
                 Event.is_published == True,
                 Event.date >= today_start
             )
-            upcoming_count = upcoming_query.count()
-            upcoming = upcoming_query.order_by(Event.date.asc()).limit(SEO_LIMIT).all()
-            upcoming_events = [e.to_dict(summary=True) for e in upcoming]
             event_categories = sorted(
                 {
                     row[0].strip()
@@ -306,6 +307,16 @@ def events():
                 },
                 key=str.casefold
             )[:12]
+
+            today_query = upcoming_query.filter(Event.date < today_end)
+            today_count = today_query.count()
+            today = today_query.order_by(Event.date.asc()).limit(SEO_LIMIT).all()
+            today_events = [e.to_dict(summary=True) for e in today]
+
+            future_query = upcoming_query.filter(Event.date >= today_end)
+            upcoming_count = future_query.count()
+            upcoming = future_query.order_by(Event.date.asc()).limit(SEO_LIMIT).all()
+            upcoming_events = [e.to_dict(summary=True) for e in upcoming]
 
             past_query = db.query(Event).filter(
                 Event.is_published == True,
@@ -321,22 +332,24 @@ def events():
         logger.error(f"Error fetching events for SEO: {e}")
 
     # Combine for page-side data, but only upcoming events receive Event JSON-LD.
-    all_events = upcoming_events + past_events
+    all_events = today_events + upcoming_events + past_events
     site_base_url = os.environ.get('SITE_BASE_URL', 'https://wickersleycricket.com').rstrip('/')
     schema_events = [
         build_event_structured_data(event, site_base_url, include_context=False)
-        for event in upcoming_events
+        for event in (today_events + upcoming_events)
     ]
 
     return render_template(
         'events.html',
         upcoming_events=upcoming_events,
         past_events=past_events,
+        today_events=today_events,
         all_events=all_events,
         schema_events=schema_events,
         event_categories=event_categories,
         upcoming_count=upcoming_count,
-        past_count=past_count
+        past_count=past_count,
+        today_count=today_count
     )
 
 
