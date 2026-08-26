@@ -128,6 +128,19 @@
                                 for (let i = 0; i < setsNeeded; i++) {
                                         band.insertAdjacentHTML('beforeend', originalBeerImagesHTML);
                                 }
+
+                                // Loop copies are decorative and must not duplicate the
+                                // same drinks in the accessibility tree or tab order.
+                                band.querySelectorAll('.beer-image-link').forEach((link, index) => {
+                                        if (index >= imageCount) {
+                                                link.setAttribute('aria-hidden', 'true');
+                                                const image = link.querySelector('img');
+                                                if (image) {
+                                                        image.setAttribute('alt', '');
+                                                        image.setAttribute('aria-hidden', 'true');
+                                                }
+                                        }
+                                });
                         }
 
                         // Recalculate after rebuild
