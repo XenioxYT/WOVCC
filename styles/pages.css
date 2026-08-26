@@ -1094,6 +1094,44 @@
   flex-direction: column;
 }
 
+.event-card-date-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  margin-bottom: 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--secondary-bg);
+  color: var(--primary-color);
+  line-height: 1;
+}
+
+.event-card-date-tile strong {
+  font-size: 1.35rem;
+  color: var(--text-dark);
+}
+
+.event-card-date-tile span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.event-card-date-tile--server {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.event-card-utility {
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
 .event-card-category {
   display: inline-block;
   font-size: 0.7rem;

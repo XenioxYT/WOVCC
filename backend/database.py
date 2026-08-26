@@ -64,6 +64,16 @@ class User(Base):
     # Relationships
     created_events = relationship('Event', back_populates='creator', foreign_keys='Event.created_by_user_id')
     event_interests = relationship('EventInterest', back_populates='user', foreign_keys='EventInterest.user_id')
+    membership = relationship(
+        'Membership', back_populates='owner', uselist=False,
+        cascade='all, delete-orphan', foreign_keys='Membership.owner_user_id'
+    )
+    linked_membership_cards = relationship(
+        'MembershipCard', back_populates='linked_user', foreign_keys='MembershipCard.linked_user_id'
+    )
+    recorded_membership_renewals = relationship(
+        'MembershipRenewal', back_populates='recorded_by', foreign_keys='MembershipRenewal.recorded_by_user_id'
+    )
     
     def to_dict(self, include_sensitive=False):
         """Convert user to dictionary, optionally excluding sensitive data"""
@@ -102,6 +112,63 @@ class User(Base):
             data['stripe_customer_id'] = self.stripe_customer_id
         
         return data
+
+
+class Membership(Base):
+    """Canonical club membership entitlement shared by one or more physical cards."""
+    __tablename__ = 'memberships'
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
+    tier = Column(String(100), nullable=False, default='Annual Member', server_default='Annual Member')
+    # Expiry is calculated from valid_until; state only represents an explicit pending/cancelled override.
+    state = Column(String(32), nullable=False, default='active', server_default='active', index=True)
+    valid_from = Column(DateTime, nullable=True)
+    valid_until = Column(DateTime, nullable=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    owner = relationship('User', back_populates='membership', foreign_keys=[owner_user_id])
+    cards = relationship('MembershipCard', back_populates='membership', cascade='all, delete-orphan', order_by='MembershipCard.id')
+    renewals = relationship('MembershipRenewal', back_populates='membership', cascade='all, delete-orphan', order_by='MembershipRenewal.created_at')
+
+
+class MembershipCard(Base):
+    """A physical card associated with a membership, optionally linked to a website account."""
+    __tablename__ = 'membership_cards'
+
+    id = Column(Integer, primary_key=True, index=True)
+    membership_id = Column(Integer, ForeignKey('memberships.id', ondelete='CASCADE'), nullable=False, index=True)
+    card_number = Column(String(64), unique=True, nullable=True, index=True)
+    card_role = Column(String(24), nullable=False, default='primary', server_default='primary')
+    state = Column(String(32), nullable=False, default='pending_assignment', server_default='pending_assignment', index=True)
+    holder_name = Column(String(255), nullable=True)
+    holder_email = Column(String(255), nullable=True, index=True)
+    linked_user_id = Column(Integer, ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
+    issued_at = Column(DateTime, nullable=True)
+    linked_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    membership = relationship('Membership', back_populates='cards', foreign_keys=[membership_id])
+    linked_user = relationship('User', back_populates='linked_membership_cards', foreign_keys=[linked_user_id])
+
+
+class MembershipRenewal(Base):
+    """Staff-recorded in-club renewal audit entry. Members cannot create these online."""
+    __tablename__ = 'membership_renewals'
+
+    id = Column(Integer, primary_key=True, index=True)
+    membership_id = Column(Integer, ForeignKey('memberships.id', ondelete='CASCADE'), nullable=False, index=True)
+    recorded_by_user_id = Column(Integer, ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
+    source = Column(String(32), nullable=False, default='club', server_default='club')
+    renewed_at = Column(DateTime, nullable=False)
+    valid_until = Column(DateTime, nullable=False, index=True)
+    note = Column(String(500), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    membership = relationship('Membership', back_populates='renewals', foreign_keys=[membership_id])
+    recorded_by = relationship('User', back_populates='recorded_membership_renewals', foreign_keys=[recorded_by_user_id])
 
 
 class PendingRegistration(Base):

@@ -58,20 +58,20 @@
               <span class="detail-label">Type</span>
               <span id="membership-type" class="detail-value">Annual Member</span>
             </div>
+            <div class="detail-row">
+              <span class="detail-label">Member since</span>
+              <span id="start-date" class="detail-value">-</span>
+            </div>
             <div id="membership-dates" class="detail-row">
-              <span class="detail-label">Valid Until</span>
-              <span class="detail-value"><span id="start-date">-</span> to <span id="expiry-date">-</span></span>
+              <span class="detail-label">Valid until</span>
+              <span id="expiry-date" class="detail-value">-</span>
             </div>
           </div>
           <div id="days-remaining-container" class="days-remaining-box">
             <span class="days-label">Days Remaining</span>
             <span id="days-remaining" class="days-value">-</span>
           </div>
-          <div class="membership-pricing">
-            <span class="price-tag">Initial: <strong>£15</strong></span>
-            <span class="price-divider">•</span>
-            <span class="price-tag">Renewal: <strong>£10</strong></span>
-          </div>
+          <p class="membership-renewal-note">Renewals are completed in person at the club. One confirmed renewal covers every physical card on this membership.</p>
         </div>
       </div>
 
@@ -113,6 +113,34 @@
         </div>
       </div>
 
+      <!-- Physical Cards -->
+      <div class="membership-card">
+        <div class="membership-card-header">
+          <div class="membership-card-icon card-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+          </div>
+          <h3>Physical Membership Cards</h3>
+        </div>
+        <div class="membership-card-body">
+          <p class="card-section-intro">Cards share this membership’s benefits and expiry date. Enter the printed number once the club has issued your card.</p>
+          <div id="membership-cards-list" class="physical-card-list" aria-live="polite">
+            <p class="card-empty-state">Loading your cards…</p>
+          </div>
+          <form id="link-membership-card-form" class="link-card-form">
+            <label class="form-label" for="membership-card-number">Add your membership card</label>
+            <div class="link-card-controls">
+              <input id="membership-card-number" class="form-input" type="text" maxlength="64" autocomplete="off" placeholder="Printed card number" required>
+              <button id="link-membership-card-button" class="btn btn-primary" type="submit">Add card</button>
+            </div>
+            <p class="link-card-help">This links a club-issued card to your account. It does not renew your membership or change your expiry date.</p>
+            <div id="link-membership-card-message" class="form-message" role="status" hidden></div>
+          </form>
+        </div>
+      </div>
+
     </div>
 
     <!-- Extra Card Section -->
@@ -146,8 +174,7 @@
       <div class="status-banner-icon">✓</div>
       <div class="status-banner-content">
         <strong>Additional Card Purchased</strong>
-        <p>Your additional card is ready. Collect it from the club - cards are usually ready within 7 days. Both cards
-          share the same membership account.</p>
+        <p>Your additional card payment has been received. The club will issue the physical card, then its holder can add the printed number here. All cards share the same membership period.</p>
       </div>
     </div>
 
@@ -156,8 +183,7 @@
       <div class="info-banner-icon">💡</div>
       <div class="info-banner-content">
         <strong>Membership Renewal</strong>
-        <p>When your membership expires, visit the club to renew in person at the till for £10. Your support helps keep
-          WOVCC thriving!</p>
+        <p>When your membership is due, renew in person at the club. Staff will confirm the renewal and the new expiry date will apply to every physical card attached to this membership.</p>
       </div>
     </div>
 
@@ -489,6 +515,107 @@
     background: linear-gradient(135deg, var(--accent-color), #c89560);
   }
 
+  .card-icon {
+    background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+  }
+
+  .membership-renewal-note,
+  .card-section-intro,
+  .link-card-help {
+    margin: 0;
+    color: var(--text-light);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .membership-renewal-note {
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .card-section-intro {
+    margin-bottom: 16px;
+  }
+
+  .physical-card-list {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .physical-card-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--secondary-bg);
+  }
+
+  .physical-card-row strong,
+  .physical-card-row span {
+    display: block;
+  }
+
+  .physical-card-row strong {
+    color: var(--text-dark);
+    font-size: 0.92rem;
+  }
+
+  .physical-card-row span {
+    color: var(--text-light);
+    font-size: 0.82rem;
+    margin-top: 2px;
+  }
+
+  .physical-card-state {
+    flex-shrink: 0;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(26, 95, 95, 0.1);
+    color: var(--primary-color);
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  .physical-card-state.is-pending_assignment {
+    background: rgba(199, 144, 74, 0.15);
+    color: var(--accent-color);
+  }
+
+  .link-card-form {
+    padding-top: 18px;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .link-card-controls {
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .link-card-controls .form-input {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .link-card-controls .btn {
+    flex-shrink: 0;
+  }
+
+  .link-card-help {
+    margin-top: 8px;
+  }
+
+  .card-empty-state {
+    margin: 0;
+    color: var(--text-light);
+    font-size: 0.9rem;
+  }
+
   .membership-card-body {
     padding: 24px;
   }
@@ -511,6 +638,18 @@
   .status-badge.status-active {
     background: linear-gradient(135deg, #d4edda, #c3e6cb);
     color: #155724;
+  }
+
+  .status-badge.status-expiring-soon,
+  .status-badge.status-pending {
+    background: #fff3cd;
+    color: #856404;
+  }
+
+  .status-badge.status-expired,
+  .status-badge.status-cancelled {
+    background: #ffe6e6;
+    color: #a71d2a;
   }
 
   /* Membership Details */
@@ -1079,6 +1218,19 @@
 
     .membership-card-body {
       padding: 20px;
+    }
+
+    .link-card-controls {
+      flex-direction: column;
+    }
+
+    .link-card-controls .btn {
+      width: 100%;
+    }
+
+    .physical-card-row {
+      align-items: flex-start;
+      flex-direction: column;
     }
 
     .addon-content {

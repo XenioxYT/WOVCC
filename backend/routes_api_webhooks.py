@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import os
 
 from database import get_db, User, PendingRegistration
+from membership_service import ensure_membership_for_user, utcnow_naive
 from stripe_config import verify_webhook_signature, STRIPE_WEBHOOK_SECRET
 from mailchimp import subscribe_to_newsletter
 from dateutil.relativedelta import relativedelta
@@ -105,6 +106,9 @@ def stripe_webhook():
                     if meta_spouse_card_city:     user.spouse_card_city = meta_spouse_card_city
                     if meta_spouse_card_postcode: user.spouse_card_postal_code = meta_spouse_card_postcode
                     if meta_spouse_card_country:  user.spouse_card_country = meta_spouse_card_country
+                    # The physical card has been paid for but has not yet been
+                    # numbered/issued by the club. This call is idempotent.
+                    ensure_membership_for_user(db, user)
                     user.updated_at = datetime.now(timezone.utc)
                     db.commit()
                     logger.info(f"[WEBHOOK] Successfully added additional card for {user.email}")
@@ -150,7 +154,7 @@ def stripe_webhook():
                     # Calculate amount paid from session
                     amount = session.get('amount_total', 0) / 100  # Convert from cents
                     
-                    now = datetime.now(timezone.utc)
+                    now = utcnow_naive()
                     expiry = now + relativedelta(years=1)
                     
                     # Check if user already exists (edge case)
@@ -240,6 +244,15 @@ def stripe_webhook():
                             except Exception as e:
                                 logger.error(f"[WEBHOOK] Failed to subscribe {new_user.email} to newsletter: {e}")
                         
+                    # Create or synchronise the canonical membership and its
+                    # pending physical-card records before removing the checkout
+                    # staging record. Renewal remains a staff-only club action.
+                    membership = ensure_membership_for_user(db, created_user)
+                    membership.tier = created_user.membership_tier or membership.tier
+                    membership.state = 'active'
+                    membership.valid_from = now
+                    membership.valid_until = expiry
+
                     # Remove pending registration
                     db.delete(pending)
                     db.commit()

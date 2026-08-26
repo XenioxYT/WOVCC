@@ -136,15 +136,12 @@
    * Shows membership details for authenticated users
    */
   function initMembershipPage() {
-    // Scroll to top immediately when initializing membership page
     window.scrollTo(0, 0);
 
     if (!window.WOVCCAuth) {
-      console.warn('[Membership] WOVCCAuth not available yet');
+      window.setTimeout(initMembershipPage, 100);
       return;
     }
-
-    // If not logged in, redirect to login page
     if (!window.WOVCCAuth.isLoggedIn()) {
       window.location.href = '/login';
       return;
@@ -153,52 +150,34 @@
     var logoutButton = document.getElementById('logout-button');
     var heroTitle = document.getElementById('membership-hero-title');
     var heroSubtitle = document.getElementById('membership-hero-subtitle');
-
     var user = window.WOVCCAuth.getCurrentUser();
-
     if (!user) {
       window.location.href = '/login';
       return;
     }
 
-    // Update hero with user's name
-    if (heroTitle && user.name) {
-      heroTitle.textContent = 'Welcome back, ' + user.name + '!';
-    }
-    if (heroSubtitle) {
-      heroSubtitle.textContent = 'Thank you for being part of WOVCC';
-    }
+    if (heroTitle && user.name) heroTitle.textContent = 'Welcome back, ' + user.name + '!';
+    if (heroSubtitle) heroSubtitle.textContent = 'Your membership, physical cards and club benefits in one place';
 
-    // Check if we have all required membership fields, if not refresh profile
-    if (!user.payment_status || !user.membership_tier) {
-      console.log('[MEMBERSHIP] Missing membership fields, refreshing profile...');
-      window.WOVCCAuth.refreshUserProfile().then(function (freshUser) {
-        if (freshUser) {
-          console.log('[MEMBERSHIP] Profile refreshed successfully');
-          updateMembershipInfo(freshUser);
-        } else {
-          // Fallback to current user if refresh fails
-          updateMembershipInfo(user);
-        }
-      });
-    } else {
-      // Update membership info
-      updateMembershipInfo(user);
-    }
+    updateMembershipInfo(user, null);
+    window.WOVCCAuth.refreshUserProfile().then(function (freshUser) {
+      if (freshUser) updateMembershipInfo(freshUser, null);
+    }).catch(function () {
+      // The signed-in profile remains a useful fallback if a refresh is unavailable.
+    });
+    loadMembershipDashboard();
 
     setupContactDetailsForm();
+    setupMembershipCardLinkForm();
     setupSpouseCardButton();
     setupEmailChangeForm();
     setupAccountDeletion();
 
-    // Handle logout button
     if (logoutButton) {
       var newLogoutBtn = logoutButton.cloneNode(true);
       logoutButton.parentNode.replaceChild(newLogoutBtn, logoutButton);
-      logoutButton = newLogoutBtn;
-
-      logoutButton.addEventListener('click', function (e) {
-        e.preventDefault();
+      newLogoutBtn.addEventListener('click', function (event) {
+        event.preventDefault();
         window.WOVCCAuth.logout().then(function () {
           window.WOVCCAuth.updateNavbar();
           window.location.href = '/login';
@@ -206,118 +185,195 @@
       });
     }
 
-    // Check URL params for spouse card purchase
     checkSpouseCardUrlParams();
   }
 
-  function updateMembershipInfo(user) {
-    // Add detailed logging for membership status debugging
-    console.log('[MEMBERSHIP] ==== USER DATA DEBUG ====');
-    console.log('[MEMBERSHIP] Full user object:', user);
-    console.log('[MEMBERSHIP] payment_status:', user.payment_status, '(type:', typeof user.payment_status + ')');
-    console.log('[MEMBERSHIP] is_member:', user.is_member, '(type:', typeof user.is_member + ')');
-    console.log('[MEMBERSHIP] has_spouse_card:', user.has_spouse_card);
-    console.log('[MEMBERSHIP] membership_tier:', user.membership_tier);
-    console.log('[MEMBERSHIP] membership_start_date:', user.membership_start_date);
-    console.log('[MEMBERSHIP] membership_expiry_date:', user.membership_expiry_date);
-    console.log('[MEMBERSHIP] stripe_customer_id:', user.stripe_customer_id);
+  function escapeMembershipText(value) {
+    return String(value || '').replace(/[&<>'"]/g, function (character) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character];
+    });
+  }
+
+  function formatMembershipDate(value) {
+    if (!value) return '-';
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '-';
+    return date.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  function cardStateLabel(state) {
+    var labels = {
+      pending_assignment: 'Awaiting number',
+      issued: 'Ready to add',
+      linked: 'Linked',
+      lost: 'Lost',
+      replaced: 'Replaced',
+      retired: 'Retired'
+    };
+    return labels[state] || 'Awaiting update';
+  }
+
+  function renderMembershipCards(membership) {
+    var container = document.getElementById('membership-cards-list');
+    if (!container) return;
+    var cards = membership && Array.isArray(membership.cards) ? membership.cards : [];
+    if (!cards.length) {
+      container.innerHTML = '<p class="card-empty-state">No physical cards have been added to this membership yet. Please ask at the club if you believe this is incorrect.</p>';
+      return;
+    }
+    container.innerHTML = cards.map(function (card) {
+      var role = card.role === 'additional' ? 'Additional card' : 'Primary card';
+      var number = card.display_number || 'Number not yet assigned';
+      var holder = card.holder_name ? ' · ' + escapeMembershipText(card.holder_name) : '';
+      var state = card.state || 'pending_assignment';
+      return '<div class="physical-card-row">' +
+        '<div><strong>' + escapeMembershipText(role) + '</strong>' +
+        '<span>' + escapeMembershipText(number) + holder + '</span></div>' +
+        '<span class="physical-card-state is-' + escapeMembershipText(state) + '">' +
+        escapeMembershipText(cardStateLabel(state)) + '</span></div>';
+    }).join('');
+  }
+
+  function updateMembershipInfo(user, membership) {
+    var canonical = membership || null;
+    var type = canonical ? canonical.tier : user.membership_tier;
+    var status = canonical ? canonical.status : (user.payment_status || 'pending');
+    var statusLabel = canonical ? canonical.status_label : (status === 'active' && user.is_member ? 'Active' : (status === 'expired' ? 'Expired' : 'Pending'));
+    var validFrom = canonical ? canonical.valid_from : user.membership_start_date;
+    var validUntil = canonical ? canonical.valid_until : user.membership_expiry_date;
 
     var membershipTypeEl = document.getElementById('membership-type');
-    if (membershipTypeEl && user.membership_tier) {
-      membershipTypeEl.textContent = user.membership_tier;
-    }
+    if (membershipTypeEl) membershipTypeEl.textContent = type || 'Membership';
 
     var statusElement = document.getElementById('membership-status');
     if (statusElement) {
-      console.log('[MEMBERSHIP] Checking status conditions...');
-      console.log('[MEMBERSHIP] user.payment_status === "active":', user.payment_status === 'active');
-      console.log('[MEMBERSHIP] user.is_member:', user.is_member);
-      console.log('[MEMBERSHIP] Both conditions:', user.payment_status === 'active' && user.is_member);
-
-      if (user.payment_status === 'active' && user.is_member) {
-        console.log('[MEMBERSHIP] Setting status to: Active (green)');
-        statusElement.textContent = 'Active';
-        statusElement.style.color = 'green';
-      } else if (user.payment_status === 'expired') {
-        console.log('[MEMBERSHIP] Setting status to: Expired (red)');
-        statusElement.textContent = 'Expired';
-        statusElement.style.color = 'red';
-      } else {
-        console.log('[MEMBERSHIP] Setting status to: Pending (orange) - payment_status=' + user.payment_status + ', is_member=' + user.is_member);
-        statusElement.textContent = 'Pending';
-        statusElement.style.color = 'orange';
-      }
+      statusElement.textContent = statusLabel;
+      statusElement.className = 'status-badge status-' + String(status || 'pending').replace(/_/g, '-');
     }
 
-    // Show/hide spouse card sections based on user status
-    var spouseCardAddon = document.getElementById('spouse-card-addon');
-    var spouseCardStatus = document.getElementById('spouse-card-status');
+    var startSpan = document.getElementById('start-date');
+    var expirySpan = document.getElementById('expiry-date');
+    if (startSpan) startSpan.textContent = formatMembershipDate(validFrom);
+    if (expirySpan) expirySpan.textContent = formatMembershipDate(validUntil);
 
-    if (user.has_spouse_card) {
-      if (spouseCardAddon) spouseCardAddon.style.display = 'none';
-      if (spouseCardStatus) spouseCardStatus.style.display = 'block';
-    } else {
-      if (spouseCardAddon) spouseCardAddon.style.display = 'block';
-      if (spouseCardStatus) spouseCardStatus.style.display = 'none';
-    }
-
-    var datesEl = document.getElementById('membership-dates');
     var daysRemainingContainer = document.getElementById('days-remaining-container');
     var daysRemainingEl = document.getElementById('days-remaining');
-
-    if (user.membership_start_date && user.membership_expiry_date && datesEl && daysRemainingContainer && daysRemainingEl) {
-      var startDate = new Date(user.membership_start_date);
-      var expiryDate = new Date(user.membership_expiry_date);
-      var formatOptions = { year: 'numeric', month: 'long', day: 'numeric' };
-
-      var startSpan = document.getElementById('start-date');
-      var expirySpan = document.getElementById('expiry-date');
-      if (startSpan) startSpan.textContent = startDate.toLocaleDateString('en-GB', formatOptions);
-      if (expirySpan) expirySpan.textContent = expiryDate.toLocaleDateString('en-GB', formatOptions);
-
-      var today = new Date();
-      var diffMs = expiryDate.getTime() - today.getTime();
-      var daysRemaining = Math.ceil(diffMs / (1000 * 3600 * 24));
-
-      if (daysRemaining > 0) {
-        daysRemainingEl.textContent = daysRemaining;
-        if (daysRemaining <= 30) {
-          daysRemainingEl.style.color = 'orange';
-        } else {
-          daysRemainingEl.style.color = 'var(--accent-color)';
-        }
-      } else {
+    var daysRemaining = canonical && typeof canonical.days_remaining === 'number' ? canonical.days_remaining : null;
+    if (daysRemainingEl) {
+      if (daysRemaining === null) {
+        daysRemainingEl.textContent = validUntil ? '-' : '—';
+      } else if (daysRemaining < 0) {
         daysRemainingEl.textContent = 'Expired';
-        daysRemainingEl.style.color = 'red';
+      } else if (daysRemaining === 0) {
+        daysRemainingEl.textContent = 'Due today';
+      } else {
+        daysRemainingEl.textContent = daysRemaining;
       }
-
-      datesEl.style.display = 'block';
-      daysRemainingContainer.style.display = 'block';
-    } else {
-      if (datesEl) datesEl.style.display = 'none';
-      if (daysRemainingContainer) daysRemainingContainer.style.display = 'none';
     }
+    if (daysRemainingContainer) daysRemainingContainer.style.display = 'block';
 
-    // Populate current email in change email form
+    renderMembershipCards(canonical);
+
+    var spouseCardAddon = document.getElementById('spouse-card-addon');
+    var spouseCardStatus = document.getElementById('spouse-card-status');
+    var hasAdditionalCard = Boolean(user.has_spouse_card) || Boolean(canonical && canonical.cards && canonical.cards.some(function (card) {
+      return card.role === 'additional';
+    }));
+    if (spouseCardAddon) spouseCardAddon.style.display = hasAdditionalCard ? 'none' : 'block';
+    if (spouseCardStatus) spouseCardStatus.style.display = hasAdditionalCard ? 'block' : 'none';
+
     var currentEmailDisplay = document.getElementById('current-email-display');
-    if (currentEmailDisplay && user.email) {
-      currentEmailDisplay.value = user.email;
-    }
+    if (currentEmailDisplay && user.email) currentEmailDisplay.value = user.email;
 
-    // Populate contact details form
-    var phoneInput = document.getElementById('contact-phone');
-    var addr1Input = document.getElementById('contact-address-line1');
-    var addr2Input = document.getElementById('contact-address-line2');
-    var cityInput = document.getElementById('contact-city');
-    var postalInput = document.getElementById('contact-postal-code');
-    var countryInput = document.getElementById('contact-country');
+    var fields = {
+      'contact-phone': user.phone || '',
+      'contact-address-line1': user.address_line1 || '',
+      'contact-address-line2': user.address_line2 || '',
+      'contact-city': user.city || '',
+      'contact-postal-code': user.postal_code || '',
+      'contact-country': (user.country || '').toUpperCase()
+    };
+    Object.keys(fields).forEach(function (id) {
+      var input = document.getElementById(id);
+      if (input) input.value = fields[id];
+    });
+  }
 
-    if (phoneInput) phoneInput.value = user.phone || '';
-    if (addr1Input) addr1Input.value = user.address_line1 || '';
-    if (addr2Input) addr2Input.value = user.address_line2 || '';
-    if (cityInput) cityInput.value = user.city || '';
-    if (postalInput) postalInput.value = user.postal_code || '';
-    if (countryInput) countryInput.value = (user.country || '').toUpperCase();
+  function loadMembershipDashboard() {
+    if (!window.WOVCCAuth || !window.WOVCCAuth.authenticatedFetch) return Promise.resolve(null);
+    return window.WOVCCAuth.authenticatedFetch('/user/membership')
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (data.success && data.membership) {
+          var user = window.WOVCCAuth.getCurrentUser();
+          if (user) updateMembershipInfo(user, data.membership);
+          return data.membership;
+        }
+        return null;
+      })
+      .catch(function (error) {
+        console.warn('[Membership] Could not load card details:', error);
+        return null;
+      });
+  }
+
+  function showMembershipCardMessage(message, kind) {
+    var output = document.getElementById('link-membership-card-message');
+    if (!output) return;
+    output.hidden = false;
+    output.className = 'form-message ' + (kind === 'success' ? 'form-success' : 'form-error');
+    output.textContent = message;
+  }
+
+  function setupMembershipCardLinkForm() {
+    var form = document.getElementById('link-membership-card-form');
+    if (!form) return;
+    var freshForm = form.cloneNode(true);
+    form.parentNode.replaceChild(freshForm, form);
+    form = freshForm;
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var input = document.getElementById('membership-card-number');
+      var button = document.getElementById('link-membership-card-button');
+      var cardNumber = input ? input.value.trim() : '';
+      if (!cardNumber) {
+        showMembershipCardMessage('Enter the printed number from your physical membership card.', 'error');
+        return;
+      }
+      if (!window.WOVCCAuth || !window.WOVCCAuth.authenticatedFetch) return;
+
+      var originalText = button ? button.textContent : '';
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Adding…';
+      }
+      var message = document.getElementById('link-membership-card-message');
+      if (message) message.hidden = true;
+
+      window.WOVCCAuth.authenticatedFetch('/user/membership/card', {
+        method: 'POST',
+        body: JSON.stringify({ card_number: cardNumber })
+      }).then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (!data.success) {
+            showMembershipCardMessage(data.error || 'We could not add that card number. Please check it or ask at the club.', 'error');
+            return;
+          }
+          if (input) input.value = '';
+          var user = window.WOVCCAuth.getCurrentUser();
+          if (user && data.membership) updateMembershipInfo(user, data.membership);
+          showMembershipCardMessage(data.message || 'Your physical card is now linked to this account.', 'success');
+          notify('Membership card linked', 'success');
+        }).catch(function () {
+          showMembershipCardMessage('We could not reach the club system. Please try again.', 'error');
+        }).finally(function () {
+          if (button) {
+            button.disabled = false;
+            button.textContent = originalText;
+          }
+        });
+    });
   }
 
   function setupContactDetailsForm() {
@@ -397,6 +453,7 @@
               window.WOVCCAuth.refreshUserProfile().then(function (updatedUser) {
                 if (updatedUser) {
                   updateMembershipInfo(updatedUser);
+                  loadMembershipDashboard();
                 }
               });
             }
@@ -643,6 +700,7 @@
                 var user = window.WOVCCAuth.getCurrentUser();
                 if (user) {
                   updateMembershipInfo(user);
+                  loadMembershipDashboard();
                 }
               });
             }
@@ -777,12 +835,13 @@
   function checkSpouseCardUrlParams() {
     var urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('spouse_card') === 'success') {
-      notify('Additional card purchased successfully! It will be ready for collection at the club within 7 days.', 'success');
+      notify('Additional card payment received. The club will issue the physical card before it can be added here.', 'success');
       if (window.WOVCCAuth && window.WOVCCAuth.refreshUserProfile) {
         window.WOVCCAuth.refreshUserProfile().then(function () {
           var user = window.WOVCCAuth.getCurrentUser();
           if (user) {
             updateMembershipInfo(user);
+            loadMembershipDashboard();
           }
         });
       }
@@ -1181,7 +1240,7 @@
     function checkSpouseCardUrlParams() {
       var urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('spouse_card') === 'success') {
-        notify('Additional card purchased successfully! It will be ready for collection at the club within 7 days.', 'success');
+        notify('Additional card payment received. The club will issue the physical card before it can be added here.', 'success');
         // Refresh user profile to get updated spouse card status
         if (window.WOVCCAuth && window.WOVCCAuth.refreshUserProfile) {
           window.WOVCCAuth.refreshUserProfile().then(function () {
@@ -1238,8 +1297,86 @@
     // So we do not global-lock with _initialized; instead:
     // - Scope state per invocation
     // - Rebind handlers idempotently.
-    var currentTeam = 'all';
-    var currentTab = 'fixtures';
+    var matchParams = new URLSearchParams(window.location.search);
+    var currentTeam = matchParams.get('team') || 'all';
+    var currentTab = matchParams.get('view') === 'results' ? 'results' : 'fixtures';
+
+    function syncMatchesUrl() {
+      var params = new URLSearchParams(window.location.search);
+      if (currentTeam && currentTeam !== 'all') params.set('team', currentTeam); else params.delete('team');
+      if (currentTab === 'results') params.set('view', 'results'); else params.delete('view');
+      var query = params.toString();
+      window.history.replaceState({}, '', window.location.pathname + (query ? '?' + query : ''));
+    }
+
+    function syncTeamShortcuts() {
+      document.querySelectorAll('[data-match-team]').forEach(function (button) {
+        var active = String(button.dataset.matchTeam) === String(currentTeam);
+        button.classList.toggle('btn-primary', active);
+        button.classList.toggle('btn-outline', !active);
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
+    function renderNextMatch(fixtures) {
+      var container = document.getElementById('next-match-content');
+      if (!container) return;
+      container.replaceChildren();
+
+      var label = document.createElement('strong');
+      label.style.cssText = 'display:block;color:var(--primary-color);margin-bottom:4px;';
+      label.textContent = currentTeam === 'all' ? 'Next match' : 'Next match for selected team';
+      container.appendChild(label);
+
+      if (!fixtures || !fixtures.length) {
+        var empty = document.createElement('span');
+        empty.style.color = 'var(--text-secondary)';
+        empty.textContent = 'No upcoming fixture is currently listed for this selection.';
+        container.appendChild(empty);
+        return;
+      }
+
+      var fixture = fixtures[0];
+      var matchup = document.createElement('div');
+      matchup.style.cssText = 'font-size:1.2rem;font-weight:700;color:var(--text-dark);margin-bottom:4px;';
+      matchup.textContent = (fixture.home_team || 'Home team') + ' v ' + (fixture.away_team || 'Away team');
+      container.appendChild(matchup);
+
+      var details = document.createElement('div');
+      details.style.cssText = 'color:var(--text-secondary);line-height:1.55;';
+      details.textContent = [fixture.team_name_scraping, fixture.date_str || fixture.date_iso, fixture.time, fixture.location].filter(Boolean).join(' · ');
+      container.appendChild(details);
+
+      try {
+        var link = new URL(fixture.match_url || '', window.location.origin);
+        if (link.protocol === 'https:' || link.protocol === 'http:') {
+          var anchor = document.createElement('a');
+          anchor.href = link.href;
+          anchor.target = '_blank';
+          anchor.rel = 'noopener';
+          anchor.style.cssText = 'display:inline-block;margin-top:10px;color:var(--accent-color);font-weight:600;';
+          anchor.textContent = 'View fixture and scorecard →';
+          container.appendChild(anchor);
+        }
+      } catch (_) {
+        // The fixture remains useful even if Play-Cricket has no link yet.
+      }
+    }
+
+    function setupTeamShortcuts() {
+      document.querySelectorAll('[data-match-team]').forEach(function (button) {
+        var freshButton = button.cloneNode(true);
+        button.parentNode.replaceChild(freshButton, button);
+        freshButton.addEventListener('click', function () {
+          currentTeam = this.dataset.matchTeam || 'all';
+          if (teamSelector) teamSelector.value = currentTeam;
+          syncTeamShortcuts();
+          syncMatchesUrl();
+          loadMatchesData();
+        });
+      });
+      syncTeamShortcuts();
+    }
 
     function setupTeamSelector() {
       teamSelector.style.opacity = '0.6';
@@ -1254,6 +1391,15 @@
           teamSelector.appendChild(option);
         });
 
+        var requestedTeamExists = Array.from(teamSelector.options).some(function (option) {
+          return String(option.value) === String(currentTeam);
+        });
+        if (!requestedTeamExists) {
+          currentTeam = 'all';
+          loadMatchesData();
+        }
+        teamSelector.value = currentTeam;
+
         // Reset change handler by cloning to avoid duplicate listeners after SPA transitions
         var newSelector = teamSelector.cloneNode(true);
         teamSelector.parentNode.replaceChild(newSelector, teamSelector);
@@ -1261,8 +1407,13 @@
 
         teamSelector.addEventListener('change', function () {
           currentTeam = teamSelector.value;
+          syncTeamShortcuts();
+          syncMatchesUrl();
           loadMatchesData();
         });
+
+        syncTeamShortcuts();
+        syncMatchesUrl();
 
         teamSelector.style.opacity = '1';
         teamSelector.disabled = false;
@@ -1291,15 +1442,18 @@
       }
 
       if (!targetContent.classList.contains('active')) {
-        // Remove active and animate from other content
         otherContent.classList.remove('active', 'tab-animate');
-
-        // Add active to target, and animate only if explicitly requested
         targetContent.classList.add('active');
-        if (animate) {
-          targetContent.classList.add('tab-animate');
-        }
+        if (animate) targetContent.classList.add('tab-animate');
       }
+
+      [fixturesTabBtn, resultsTabBtn].forEach(function (button) {
+        button.setAttribute('aria-selected', button === targetBtn ? 'true' : 'false');
+        button.tabIndex = button === targetBtn ? 0 : -1;
+      });
+      fixturesContent.setAttribute('aria-hidden', tab === 'fixtures' ? 'false' : 'true');
+      resultsContent.setAttribute('aria-hidden', tab === 'results' ? 'false' : 'true');
+      syncMatchesUrl();
     }
 
     function setupTabs() {
@@ -1321,45 +1475,37 @@
     }
 
     function loadFixtures() {
-      console.log('[MatchesPage] loadFixtures called');
       var container = document.getElementById('fixtures-container');
-      if (!container) return;
-      console.log('[MatchesPage] Rendering fixtures skeleton');
+      if (!container) return Promise.resolve([]);
       window.wovccApi.renderFixturesSkeleton(container, 5);
-      window.wovccApi.getFixtures(currentTeam).then(function (fixtures) {
-        console.log('[MatchesPage] Rendering fixtures data, count:', fixtures.length);
+      return window.wovccApi.getFixtures(currentTeam).then(function (fixtures) {
         window.wovccApi.renderFixtures(fixtures, container);
+        renderNextMatch(fixtures);
+        return fixtures;
       }).catch(function (error) {
-        console.error('[MatchesPage] Failed to load fixtures:', error);
-        container.innerHTML =
-          '<p style="text-align: center; color: var(--text-light); padding: 40px;">' +
-          'Failed to load fixtures. Please try again later.' +
-          '</p>';
+        console.error('[Matches] Failed to load fixtures:', error);
+        container.innerHTML = '<p style="text-align: center; color: var(--text-light); padding: 40px;">Failed to load fixtures. Please try again later.</p>';
+        renderNextMatch([]);
+        return [];
       });
     }
 
     function loadResults() {
-      console.log('[MatchesPage] loadResults called');
       var container = document.getElementById('results-container');
-      if (!container) return;
-      console.log('[MatchesPage] Rendering results skeleton');
+      if (!container) return Promise.resolve([]);
       window.wovccApi.renderResultsSkeleton(container, 5);
-      window.wovccApi.getResults(currentTeam, 9999).then(function (results) {
-        console.log('[MatchesPage] Rendering results data, count:', results.length);
+      return window.wovccApi.getResults(currentTeam, 9999).then(function (results) {
         window.wovccApi.renderResults(results, container);
+        return results;
       }).catch(function (error) {
-        console.error('[MatchesPage] Failed to load results:', error);
-        container.innerHTML =
-          '<p style="text-align: center; color: var(--text-light); padding: 40px;">' +
-          'Failed to load results. Please try again later.' +
-          '</p>';
+        console.error('[Matches] Failed to load results:', error);
+        container.innerHTML = '<p style="text-align: center; color: var(--text-light); padding: 40px;">Failed to load results. Please try again later.</p>';
+        return [];
       });
     }
 
     function loadMatchesData() {
-      console.log('[MatchesPage] loadMatchesData called');
-      Promise.all([loadFixtures(), loadResults()]).then(function () {
-        console.log('[MatchesPage] loadMatchesData complete');
+      return Promise.all([loadFixtures(), loadResults()]).then(function () {
         if (lastUpdatedContainer && window.wovccApi.renderLastUpdated) {
           window.wovccApi.renderLastUpdated(lastUpdatedContainer);
         }
@@ -1367,12 +1513,11 @@
     }
 
     function init() {
-      console.log('[MatchesPage] inner init() called');
+      setupTeamShortcuts();
       setupTeamSelector();
       setupTabs();
       switchTab(currentTab);
       loadMatchesData();
-      console.log('[MatchesPage] inner init() complete');
     }
 
     init();

@@ -7,7 +7,15 @@ from flask import Blueprint, jsonify, request
 import logging
 from datetime import datetime, timezone
 
-from database import get_db, User, ContentSnippet, Event, EventInterest, Sponsor
+from database import (
+    get_db, User, ContentSnippet, Event, EventInterest, Sponsor,
+    Membership, MembershipCard, MembershipRenewal,
+)
+from membership_service import (
+    CARD_ROLES, CARD_STATES, card_summary, ensure_membership_for_user,
+    membership_summary, normalise_card_number, sync_legacy_user_membership,
+    utcnow_naive,
+)
 from auth import require_admin
 from sqlalchemy import or_, func
 from datetime import timedelta
@@ -15,6 +23,30 @@ from dateutil import parser
 
 logger = logging.getLogger(__name__)
 admin_api_bp = Blueprint('admin_api', __name__, url_prefix='/api/admin')
+
+
+def _parse_membership_datetime(value, field_name, *, required=False):
+    if value in (None, ''):
+        if required:
+            raise ValueError(f'{field_name} is required.')
+        return None
+    try:
+        parsed = parser.parse(str(value))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f'{field_name} must be a valid date and time.') from exc
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
+def _admin_user_payload(user):
+    data = user.to_dict(include_sensitive=True)
+    membership = getattr(user, 'membership', None)
+    data['membership'] = membership_summary(
+        membership, include_full_card_numbers=True, include_renewals=False
+    ) if membership else None
+    return data
+
 
 # ----- Admin User Management API -----
 
@@ -140,15 +172,21 @@ def get_all_users(user):
         try:
             query = db.query(User)
             
-            # Apply search filter
+            # Apply search filter. Card numbers are deliberately searched only
+            # in the authenticated admin workflow, never in public endpoints.
             if search:
                 search_term = f"%{search}%"
-                query = query.filter(
+                query = query.outerjoin(
+                    Membership, Membership.owner_user_id == User.id
+                ).outerjoin(
+                    MembershipCard, MembershipCard.membership_id == Membership.id
+                ).filter(
                     or_(
                         User.name.ilike(search_term),
-                        User.email.ilike(search_term)
+                        User.email.ilike(search_term),
+                        MembershipCard.card_number.ilike(search_term),
                     )
-                )
+                ).distinct()
             
             # Apply type filter
             now = datetime.now(timezone.utc)
@@ -189,7 +227,7 @@ def get_all_users(user):
             
             return jsonify({
                 'success': True,
-                'users': [u.to_dict(include_sensitive=True) for u in users],
+                'users': [_admin_user_payload(user) for user in users],
                 'pagination': {
                     'page': page,
                     'per_page': per_page,
@@ -255,10 +293,12 @@ def update_user(admin_user, user_id):
             if 'membership_tier' in data:
                 user.membership_tier = data['membership_tier']
             if 'membership_expiry_date' in data:
-                if data['membership_expiry_date']:
-                    user.membership_expiry_date = parser.parse(data['membership_expiry_date'])
-                else:
-                    user.membership_expiry_date = None
+                try:
+                    user.membership_expiry_date = _parse_membership_datetime(
+                        data.get('membership_expiry_date'), 'Membership expiry date'
+                    )
+                except ValueError as exc:
+                    return jsonify({'success': False, 'error': str(exc)}), 400
             fields_to_update = [
                 'phone', 'address_line1', 'address_line2',
                 'city', 'postal_code', 'country'
@@ -278,6 +318,29 @@ def update_user(admin_user, user_id):
             for field in spouse_card_fields:
                 if field in data:
                     setattr(user, field, data[field] or None)
+
+            # Preserve the old user fields for existing flows, but keep their
+            # values derived from the canonical membership when it exists.
+            membership = db.query(Membership).filter(Membership.owner_user_id == user.id).first()
+            if user.is_member:
+                membership = membership or ensure_membership_for_user(db, user)
+                if 'membership_tier' in data:
+                    membership.tier = user.membership_tier or membership.tier
+                if 'membership_expiry_date' in data:
+                    membership.valid_until = user.membership_expiry_date
+                if 'payment_status' in data:
+                    legacy_status = str(data.get('payment_status') or '').lower()
+                    if legacy_status in {'active', 'pending', 'cancelled'}:
+                        membership.state = legacy_status
+                    elif legacy_status == 'expired':
+                        membership.state = 'active'
+                        membership.valid_until = min(
+                            membership.valid_until or utcnow_naive(), utcnow_naive()
+                        )
+                sync_legacy_user_membership(user, membership)
+            elif membership:
+                membership.state = 'cancelled'
+                sync_legacy_user_membership(user, membership)
             
             user.updated_at = datetime.now(timezone.utc)
             db.commit()
@@ -286,7 +349,7 @@ def update_user(admin_user, user_id):
             return jsonify({
                 'success': True,
                 'message': 'User updated successfully',
-                'user': user.to_dict(include_sensitive=True)
+                'user': _admin_user_payload(user)
             })
             
         finally:
@@ -298,6 +361,199 @@ def update_user(admin_user, user_id):
             'success': False,
             'error': str(e)
         }), 500
+
+
+@admin_api_bp.route('/users/<int:user_id>/membership', methods=['GET'])
+@require_admin
+def get_user_membership(admin_user, user_id):
+    """Return complete staff-only membership, card and renewal information."""
+    db = next(get_db())
+    try:
+        target_user = db.query(User).filter(User.id == user_id).first()
+        if not target_user:
+            return jsonify({'success': False, 'error': 'User not found'}), 404
+        membership = db.query(Membership).filter(Membership.owner_user_id == target_user.id).first()
+        if membership is None and target_user.is_member:
+            membership = ensure_membership_for_user(db, target_user)
+            db.commit()
+            db.refresh(membership)
+        return jsonify({
+            'success': True,
+            'membership': membership_summary(
+                membership, include_full_card_numbers=True, include_renewals=True
+            ) if membership else None,
+        })
+    finally:
+        db.close()
+
+
+@admin_api_bp.route('/users/<int:user_id>/membership/cards', methods=['POST'])
+@require_admin
+def add_membership_card(admin_user, user_id):
+    """Create a pending or issued physical card under an existing membership."""
+    data = request.get_json() or {}
+    role = str(data.get('role') or 'additional').strip().lower()
+    if role not in CARD_ROLES:
+        return jsonify({'success': False, 'error': 'Card role must be primary or additional.'}), 400
+
+    raw_number = data.get('card_number')
+    try:
+        card_number = normalise_card_number(raw_number) if raw_number not in (None, '') else None
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+
+    db = next(get_db())
+    try:
+        target_user = db.query(User).filter(User.id == user_id).first()
+        if not target_user:
+            return jsonify({'success': False, 'error': 'User not found'}), 404
+        if not target_user.is_member:
+            return jsonify({'success': False, 'error': 'Give this user a membership before issuing a card.'}), 400
+
+        membership = ensure_membership_for_user(db, target_user)
+        if role == 'primary' and any(card.card_role == 'primary' for card in membership.cards):
+            return jsonify({'success': False, 'error': 'This membership already has a primary card. Edit or replace it instead.'}), 400
+        if card_number and db.query(MembershipCard).filter(MembershipCard.card_number == card_number).first():
+            return jsonify({'success': False, 'error': 'That physical card number is already in use.'}), 400
+
+        card = MembershipCard(
+            membership_id=membership.id,
+            card_role=role,
+            state='issued' if card_number else 'pending_assignment',
+            card_number=card_number,
+            holder_name=(data.get('holder_name') or (target_user.name if role == 'primary' else '')).strip() or None,
+            holder_email=(data.get('holder_email') or (target_user.email if role == 'primary' else '')).strip().lower() or None,
+            issued_at=utcnow_naive() if card_number else None,
+        )
+        db.add(card)
+        db.commit()
+        db.refresh(card)
+        return jsonify({'success': True, 'message': 'Membership card added.', 'card': card_summary(card, include_full_number=True)})
+    except Exception as exc:
+        db.rollback()
+        logger.error('Error adding membership card for user %s: %s', user_id, exc, exc_info=True)
+        return jsonify({'success': False, 'error': 'Could not add the membership card.'}), 500
+    finally:
+        db.close()
+
+
+@admin_api_bp.route('/membership-cards/<int:card_id>', methods=['PUT'])
+@require_admin
+def update_membership_card(admin_user, card_id):
+    """Issue, correct or retire a physical card without changing membership expiry."""
+    data = request.get_json() or {}
+    db = next(get_db())
+    try:
+        card = db.query(MembershipCard).filter(MembershipCard.id == card_id).first()
+        if not card:
+            return jsonify({'success': False, 'error': 'Membership card not found'}), 404
+
+        if 'card_number' in data:
+            raw_number = data.get('card_number')
+            if raw_number in (None, ''):
+                if card.linked_user_id:
+                    return jsonify({'success': False, 'error': 'Unlink or retire this card before clearing its number.'}), 400
+                card.card_number = None
+                if card.state not in {'lost', 'replaced', 'retired'}:
+                    card.state = 'pending_assignment'
+                    card.issued_at = None
+            else:
+                try:
+                    card_number = normalise_card_number(raw_number)
+                except ValueError as exc:
+                    return jsonify({'success': False, 'error': str(exc)}), 400
+                duplicate = db.query(MembershipCard).filter(
+                    MembershipCard.card_number == card_number,
+                    MembershipCard.id != card.id,
+                ).first()
+                if duplicate:
+                    return jsonify({'success': False, 'error': 'That physical card number is already in use.'}), 400
+                card.card_number = card_number
+                if card.state == 'pending_assignment':
+                    card.state = 'issued'
+                    card.issued_at = utcnow_naive()
+
+        if 'role' in data:
+            role = str(data.get('role') or '').strip().lower()
+            if role not in CARD_ROLES:
+                return jsonify({'success': False, 'error': 'Card role must be primary or additional.'}), 400
+            card.card_role = role
+        if 'holder_name' in data:
+            card.holder_name = str(data.get('holder_name') or '').strip()[:255] or None
+        if 'holder_email' in data:
+            card.holder_email = str(data.get('holder_email') or '').strip().lower()[:255] or None
+
+        if 'state' in data:
+            state = str(data.get('state') or '').strip().lower()
+            if state not in CARD_STATES:
+                return jsonify({'success': False, 'error': 'Invalid card state.'}), 400
+            if state == 'issued' and not card.card_number:
+                return jsonify({'success': False, 'error': 'Enter the printed number before issuing this card.'}), 400
+            if state == 'linked' and not card.linked_user_id:
+                return jsonify({'success': False, 'error': 'Only the cardholder can link this card to a website account.'}), 400
+            if state in {'lost', 'replaced', 'retired'}:
+                card.linked_user_id = None
+                card.linked_at = None
+            card.state = state
+
+        db.commit()
+        db.refresh(card)
+        return jsonify({'success': True, 'message': 'Membership card updated.', 'card': card_summary(card, include_full_number=True)})
+    except Exception as exc:
+        db.rollback()
+        logger.error('Error updating membership card %s: %s', card_id, exc, exc_info=True)
+        return jsonify({'success': False, 'error': 'Could not update the membership card.'}), 500
+    finally:
+        db.close()
+
+
+@admin_api_bp.route('/users/<int:user_id>/membership/renewals', methods=['POST'])
+@require_admin
+def record_club_membership_renewal(admin_user, user_id):
+    """Record a physical in-club renewal and update every linked card's shared membership period."""
+    data = request.get_json() or {}
+    try:
+        renewed_at = _parse_membership_datetime(data.get('renewed_at'), 'Renewal date') or utcnow_naive()
+        valid_until = _parse_membership_datetime(data.get('valid_until'), 'Valid until', required=True)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+    if valid_until <= renewed_at:
+        return jsonify({'success': False, 'error': 'Valid until must be after the physical renewal date.'}), 400
+
+    db = next(get_db())
+    try:
+        target_user = db.query(User).filter(User.id == user_id).first()
+        if not target_user:
+            return jsonify({'success': False, 'error': 'User not found'}), 404
+
+        target_user.is_member = True
+        membership = ensure_membership_for_user(db, target_user)
+        membership.state = 'active'
+        membership.valid_from = renewed_at
+        membership.valid_until = valid_until
+        renewal = MembershipRenewal(
+            membership_id=membership.id,
+            recorded_by_user_id=admin_user.id,
+            source='club',
+            renewed_at=renewed_at,
+            valid_until=valid_until,
+            note=str(data.get('note') or '').strip()[:500] or None,
+        )
+        db.add(renewal)
+        sync_legacy_user_membership(target_user, membership)
+        db.commit()
+        db.refresh(membership)
+        return jsonify({
+            'success': True,
+            'message': 'In-club renewal recorded. All cards on this membership now share the new valid-until date.',
+            'membership': membership_summary(membership, include_full_card_numbers=True, include_renewals=True),
+        })
+    except Exception as exc:
+        db.rollback()
+        logger.error('Error recording club renewal for user %s: %s', user_id, exc, exc_info=True)
+        return jsonify({'success': False, 'error': 'Could not record the club renewal.'}), 500
+    finally:
+        db.close()
 
 
 @admin_api_bp.route('/users/<int:user_id>', methods=['DELETE'])

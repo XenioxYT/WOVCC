@@ -31,6 +31,7 @@
   let upcomingEvents = [];
   let pastEvents = [];
   let searchTerm = '';
+  let selectedCategory = '';
   let listenersInitialized = false;
   let listingPageInitialized = false;
 
@@ -190,11 +191,41 @@
   async function initEventsPage() {
     if (!isListingPage()) return;
 
-    // Load first page of events
-    await loadAllEvents();
-
-    // Setup event listeners
+    const params = new URLSearchParams(window.location.search);
+    selectedCategory = params.get('category') || '';
+    searchTerm = params.get('q') || '';
+    const searchInput = document.getElementById('search-input');
+    if (searchInput) searchInput.value = searchTerm;
+    syncCategoryFilterButtons();
     setupEventListeners();
+
+    // The server-rendered cards stay visible until this fresh data load succeeds.
+    await loadAllEvents();
+  }
+
+  function syncCategoryFilterButtons() {
+    document.querySelectorAll('[data-event-category]').forEach(function (button) {
+      const active = (button.dataset.eventCategory || '') === selectedCategory;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function syncListingUrl() {
+    const params = new URLSearchParams(window.location.search);
+    if (selectedCategory) params.set('category', selectedCategory); else params.delete('category');
+    if (searchTerm) params.set('q', searchTerm); else params.delete('q');
+    const query = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+  }
+
+  function eventQuery() {
+    return `search=${encodeURIComponent(searchTerm)}&category=${encodeURIComponent(selectedCategory)}&summary=true`;
+  }
+
+  function hasVisibleServerEvents() {
+    const serverSection = document.getElementById('events-server-rendered');
+    return Boolean(serverSection && !serverSection.hidden && serverSection.style.display !== 'none');
   }
 
   // Reset all pagination state (called on fresh load / search change)
@@ -221,16 +252,22 @@
     try {
       const skeletonSection = document.getElementById('events-skeleton-section');
       const errorSection = document.getElementById('events-error');
+      const serverSection = document.getElementById('events-server-rendered');
+      const preserveServerContent = hasVisibleServerEvents() && !searchTerm && !selectedCategory;
+      if (!preserveServerContent && serverSection) {
+        serverSection.hidden = true;
+        serverSection.style.display = 'none';
+      }
       if (skeletonSection) {
-        skeletonSection.hidden = false;
-        skeletonSection.style.display = 'block';
+        skeletonSection.hidden = preserveServerContent;
+        skeletonSection.style.display = preserveServerContent ? 'none' : 'block';
         skeletonSection.style.opacity = '1';
       }
       if (errorSection) errorSection.hidden = true;
       hideAllSections();
       resetPaginationState();
 
-      const query = `search=${encodeURIComponent(searchTerm)}&summary=true`;
+      const query = eventQuery();
       // Today is included in the upcoming response. There is no need for a
       // separate request, and both independent datasets can load in parallel.
       const [upcomingResp, pastResp] = await Promise.all([
@@ -265,6 +302,10 @@
       todayEvents.sort((a, b) => String(a.time || '00:00').localeCompare(String(b.time || '00:00')));
       upcomingEvents.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
+      if (serverSection) {
+        serverSection.hidden = true;
+        serverSection.style.display = 'none';
+      }
       renderAllEvents();
     } catch (error) {
       if (error.name === 'AbortError') return;
@@ -276,11 +317,16 @@
   function showEventsError() {
     const skeletonSection = document.getElementById('events-skeleton-section');
     const errorSection = document.getElementById('events-error');
+    const fallbackVisible = hasVisibleServerEvents();
     if (skeletonSection) {
       skeletonSection.hidden = true;
       skeletonSection.style.display = 'none';
     }
-    hideAllSections();
+    if (!fallbackVisible) hideAllSections();
+    const errorTitle = document.getElementById('events-error-title');
+    const errorMessage = document.getElementById('events-error-message');
+    if (errorTitle) errorTitle.textContent = fallbackVisible ? 'Live event updates are temporarily unavailable.' : 'Events are temporarily unavailable.';
+    if (errorMessage) errorMessage.textContent = fallbackVisible ? 'Showing the latest server-rendered events. Please try again in a moment.' : 'Please try again in a moment.';
     if (errorSection) errorSection.hidden = false;
   }
 
@@ -467,7 +513,7 @@
     try {
       const filterParam = isPastSection ? 'past' : 'upcoming';
       const resp = await fetch(
-        `${API_BASE}/events?filter=${filterParam}&page=${nextPage}&per_page=${EVENTS_PER_PAGE}&summary=true&search=${encodeURIComponent(searchTerm)}`
+        `${API_BASE}/events?filter=${filterParam}&page=${nextPage}&per_page=${EVENTS_PER_PAGE}&${eventQuery()}`
       );
       const data = await resp.json();
 
@@ -563,9 +609,18 @@
       ? `<div class="event-card-status event-status-${escapeHtml(status)}">${escapeHtml(eventStatusLabel(status))}</div>`
       : '';
     const pastStyle = isPast ? 'opacity: 0.85;' : '';
-    const dateDisplay = escapeHtml(formatCalendarDate(event.date, {
-      day: 'numeric', month: 'short', year: 'numeric'
-    }));
+    const dateKey = getDateKey(event.date);
+    const [, , dayNumber] = dateKey ? dateKey.split('-') : [];
+    const dateTile = dateKey ? `
+      <div class="event-card-date-tile" aria-label="${escapeHtml(formatCalendarDate(event.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}">
+        <strong>${escapeHtml(String(Number(dayNumber)))}</strong>
+        <span>${escapeHtml(formatCalendarDate(event.date, { weekday: 'short', month: 'short' }))}</span>
+      </div>` : '';
+    const hasOffer = event.offer_price !== null && event.offer_price !== undefined && event.offer_price !== '';
+    const offerPrice = Number(event.offer_price);
+    const admissionDisplay = hasOffer ? `<div class="event-card-utility">${offerPrice === 0 ? 'Free admission' : `${escapeHtml(event.offer_currency || 'GBP')} ${escapeHtml(offerPrice.toFixed(2))}`}${safeUrl(event.offer_url) ? ' · Tickets available' : ''}</div>` : '';
+    const performerDisplay = event.performer_name ? `<div class="event-card-utility">Featuring ${escapeHtml(event.performer_name)}</div>` : '';
+    const attendanceDisplay = event.attendance_mode && event.attendance_mode !== 'offline' ? `<div class="event-card-utility">${escapeHtml(ATTENDANCE_LABELS[event.attendance_mode] || 'Online attendance')}</div>` : '';
     const timeDisplay = time ? `
       <div class="event-card-meta-item">
         <svg fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
@@ -588,19 +643,17 @@
           <img src="${escapeHtml(imageUrl)}" alt="${title}" class="event-card-image" data-fallback="/assets/logo.webp" loading="lazy" width="640" height="360">
         </div>
         <div class="event-card-body">
+          ${dateTile}
           ${categoryBadge}
           ${statusBadge}
           <h3 class="event-card-title">${title}</h3>
           <p class="event-card-description">${shortDescription}</p>
           <div class="event-card-meta">
-            <div class="event-card-meta-item">
-              <svg fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
-              </svg>
-              <span>${dateDisplay}</span>
-            </div>
             ${timeDisplay}
             ${locationDisplay}
+            ${admissionDisplay}
+            ${performerDisplay}
+            ${attendanceDisplay}
             ${interestedCount > 0 ? `
               <div class="event-card-interested">
                 <svg fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
@@ -626,10 +679,20 @@
         clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => {
           searchTerm = this.value.trim();
+          syncListingUrl();
           loadAllEvents();
         }, 300);
       });
     }
+
+    document.querySelectorAll('[data-event-category]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        selectedCategory = this.dataset.eventCategory || '';
+        syncCategoryFilterButtons();
+        syncListingUrl();
+        loadAllEvents();
+      });
+    });
 
     // Retry failed event loads
     const retryButton = document.getElementById('events-retry');

@@ -1181,6 +1181,19 @@
           </div>
           <div class="event-form-grid">
             <div class="form-group event-form-span-2">
+              <label class="form-label" for="event-format-preset">Start with an event type <small>(optional)</small></label>
+              <select id="event-format-preset" class="form-input" data-admin-events-action="event-format-preset">
+                <option value="">Choose a starting point</option>
+                <option value="club-social">Club social or community event</option>
+                <option value="quiz-night">Quiz night</option>
+                <option value="live-music">Live music or entertainment</option>
+                <option value="live-sport">Live sport screening</option>
+                <option value="cricket-matchday">Cricket match day</option>
+                <option value="fundraiser">Fundraiser</option>
+              </select>
+              <p class="event-form-help">This fills a consistent category and gives a useful title example. Every field remains editable.</p>
+            </div>
+            <div class="form-group event-form-span-2">
               <label class="form-label" for="event-title">Title *</label>
               <input type="text" id="event-title" class="form-input" maxlength="255" required placeholder="e.g. WOVCC Quiz Night">
             </div>
@@ -1586,19 +1599,9 @@
           </select>
         </div>
 
-        <div class="form-group">
-          <label class="form-label" for="user-payment-status">Payment Status</label>
-          <select id="user-payment-status" class="form-input">
-            <option value="pending">Pending</option>
-            <option value="active">Active</option>
-            <option value="expired">Expired</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="user-expiry-date">Membership Expiry Date</label>
-          <input type="date" id="user-expiry-date" class="form-input">
+        <div class="form-group" style="padding: 14px 16px; background: var(--secondary-bg); border: 1px solid var(--border-color); border-radius: 8px;">
+          <strong style="display: block; color: var(--text-dark); margin-bottom: 4px;">Membership renewal is recorded separately</strong>
+          <p style="margin: 0; color: var(--text-light); font-size: 0.9rem; line-height: 1.45;">Use the Membership and physical cards panel below after a renewal has been completed at the club. That action updates the shared expiry date for every card and keeps an audit record.</p>
         </div>
 
         <div class="form-group">
@@ -1676,6 +1679,50 @@
             </div>
           </div>
         </div>
+
+        <!-- Canonical Membership and Physical Cards -->
+        <section id="admin-membership-panel" style="border-top: 2px solid var(--border-color); margin-top: 24px; padding-top: 20px;">
+          <h4 style="margin: 0 0 6px; color: var(--text-dark);">Membership and physical cards</h4>
+          <p style="margin: 0 0 14px; color: var(--text-light); font-size: 0.9rem; line-height: 1.45;">Card numbers are identifiers for issued physical cards. They do not renew a membership. Record physical renewals below to update every attached card together.</p>
+          <div id="admin-membership-summary" style="margin-bottom: 14px; padding: 12px; background: var(--secondary-bg); border-radius: 8px; color: var(--text-light);">Loading membership details…</div>
+          <div id="admin-membership-cards" style="display: grid; gap: 10px; margin-bottom: 16px;"></div>
+
+          <div style="padding: 14px; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 16px;">
+            <h5 style="margin: 0 0 12px; color: var(--text-dark);">Add an additional physical card</h5>
+            <div class="form-group">
+              <label class="form-label" for="admin-new-card-number">Printed card number</label>
+              <input type="text" id="admin-new-card-number" class="form-input" maxlength="64" placeholder="Leave blank until the card is issued">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="admin-new-card-holder-name">Cardholder name</label>
+              <input type="text" id="admin-new-card-holder-name" class="form-input" placeholder="Optional">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="admin-new-card-holder-email">Cardholder email</label>
+              <input type="email" id="admin-new-card-holder-email" class="form-input" placeholder="Optional">
+            </div>
+            <button type="button" class="btn btn-outline" data-admin-membership-action="add-card">Add physical card</button>
+          </div>
+
+          <div style="padding: 14px; border: 1px solid var(--border-color); border-radius: 8px;">
+            <h5 style="margin: 0 0 6px; color: var(--text-dark);">Record an in-club renewal</h5>
+            <p style="margin: 0 0 12px; color: var(--text-light); font-size: 0.85rem; line-height: 1.45;">Use this only after payment has been taken at the club. It is the staff-confirmed renewal record for the whole membership, not an online renewal.</p>
+            <div class="form-group">
+              <label class="form-label" for="admin-renewed-at">Renewed at the club</label>
+              <input type="date" id="admin-renewed-at" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="admin-valid-until">Valid until</label>
+              <input type="date" id="admin-valid-until" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="admin-renewal-note">Staff note (optional)</label>
+              <textarea id="admin-renewal-note" class="form-input" rows="2" maxlength="500" placeholder="For example: renewed at bar till"></textarea>
+            </div>
+            <button type="button" class="btn btn-primary" data-admin-membership-action="record-renewal">Record in-club renewal</button>
+          </div>
+          <div id="admin-membership-message" class="form-message" role="status" hidden style="margin-top: 12px;"></div>
+        </section>
 
         <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
           <button type="button" class="btn btn-outline" data-admin-users-action="close-user-modal">

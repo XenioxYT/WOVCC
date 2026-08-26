@@ -613,6 +613,25 @@
         }
     }
 
+    const EVENT_FORMAT_PRESETS = {
+        'club-social': { category: 'Social', title: 'e.g. WOVCC Club Social' },
+        'quiz-night': { category: 'Quiz Night', title: 'e.g. WOVCC Quiz Night' },
+        'live-music': { category: 'Live Music', title: 'e.g. Live Music at WOVCC' },
+        'live-sport': { category: 'Live Sport', title: 'e.g. Live Sport at WOVCC' },
+        'cricket-matchday': { category: 'Cricket', title: 'e.g. WOVCC Match Day' },
+        fundraiser: { category: 'Fundraiser', title: 'e.g. WOVCC Fundraiser' }
+    };
+
+    function applyEventFormatPreset() {
+        const selector = document.getElementById('event-format-preset');
+        const category = document.getElementById('event-category');
+        const title = document.getElementById('event-title');
+        const preset = selector ? EVENT_FORMAT_PRESETS[selector.value] : null;
+        if (!preset) return;
+        if (category) category.value = preset.category;
+        if (title && !title.value) title.placeholder = preset.title;
+    }
+
     function openCreateEventModal() {
         currentEditingEvent = null;
         selectedImage = null;
@@ -620,6 +639,7 @@
         const modal = document.getElementById('event-modal');
         if (!modal) return;
         document.getElementById('event-form').reset();
+        document.getElementById('event-format-preset').value = '';
         document.getElementById('event-status').value = 'scheduled';
         document.getElementById('event-attendance-mode').value = 'offline';
         document.getElementById('event-admission-type').value = 'none';
@@ -686,6 +706,7 @@
 
         document.getElementById('event-location').value = event.location || '';
         document.getElementById('event-category').value = event.category || '';
+        document.getElementById('event-format-preset').value = '';
         document.getElementById('event-is-recurring').checked = event.is_recurring || false;
         document.getElementById('event-recurrence-pattern').value = event.recurrence_pattern || 'weekly';
         document.getElementById('event-recurrence-end-date').value = dateInputValue(event.recurrence_end_date);
@@ -1335,6 +1356,10 @@
 
         if (target.matches('[data-admin-events-action="recurrence-pattern"]')) {
             handleRecurrencePatternChange();
+        }
+
+        if (target.matches('[data-admin-events-action="event-format-preset"]')) {
+            applyEventFormatPreset();
         }
 
         if (target.matches('[data-admin-events-action="event-status"], [data-admin-events-action="attendance-mode"], [data-admin-events-action="admission-type"]')) {

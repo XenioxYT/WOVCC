@@ -84,6 +84,18 @@
   </div>
 </section>
 
+<!-- Match overview -->
+<section class="section" style="padding-top: 0; padding-bottom: 1.5rem;">
+  <div class="container" style="max-width: 960px;">
+    <div id="next-match-card" class="card" aria-live="polite" style="border-left: 4px solid var(--primary-color);">
+      <div class="card-body" id="next-match-content">
+        <strong style="display: block; color: var(--primary-color); margin-bottom: 4px;">Next match</strong>
+        <span style="color: var(--text-secondary);">Loading the next confirmed fixture…</span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- Matches Section -->
 <section class="section" style="padding-top: 2rem; padding-bottom: 3rem;">
   <div class="container">
@@ -98,9 +110,18 @@
       </select>
     </div>
 
+    {% if teams and teams|length > 0 %}
+    <div id="team-shortcuts" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -12px 0 26px;">
+      <span style="align-self: center; color: var(--text-light); font-size: 0.9rem;">Jump to a team:</span>
+      {% for team in teams %}
+      <button type="button" class="btn btn-outline" style="padding: 7px 11px; font-size: 0.86rem;" data-match-team="{{ team.id }}">{{ team.name }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <!-- Tabs -->
-    <div class="match-tabs">
-      <button class="tab-btn active" data-tab="fixtures" id="fixtures-tab-btn">
+    <div class="match-tabs" role="tablist" aria-label="Match information">
+      <button class="tab-btn active" data-tab="fixtures" id="fixtures-tab-btn" type="button" role="tab" aria-selected="true" aria-controls="fixtures-content">
         <svg style="width: 18px; height: 18px; margin-right: 6px; vertical-align: middle;" fill="currentColor"
           viewBox="0 0 20 20">
           <path fill-rule="evenodd"
@@ -109,7 +130,7 @@
         </svg>
         Upcoming Fixtures
       </button>
-      <button class="tab-btn" data-tab="results" id="results-tab-btn">
+      <button class="tab-btn" data-tab="results" id="results-tab-btn" type="button" role="tab" aria-selected="false" aria-controls="results-content" tabindex="-1">
         <svg style="width: 18px; height: 18px; margin-right: 6px; vertical-align: middle;" fill="currentColor"
           viewBox="0 0 20 20">
           <path fill-rule="evenodd"
@@ -121,13 +142,13 @@
     </div>
 
     <!-- Tab Contents -->
-    <div class="tab-content active" id="fixtures-content">
+    <div class="tab-content active" id="fixtures-content" role="tabpanel" aria-labelledby="fixtures-tab-btn">
       <div id="fixtures-container">
         <!-- Content loaded by JavaScript -->
       </div>
     </div>
 
-    <div class="tab-content" id="results-content">
+    <div class="tab-content" id="results-content" role="tabpanel" aria-labelledby="results-tab-btn" aria-hidden="true">
       <div id="results-container">
         <!-- Content loaded by JavaScript -->
       </div>

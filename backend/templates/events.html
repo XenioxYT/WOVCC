@@ -58,27 +58,73 @@
   </div>
 </section>
 
-<!-- Intro Section -->
+<!-- Intro and filters -->
 <section class="section" style="padding-bottom: 1.5rem;">
   <div class="container">
-    <div style="max-width: 800px; margin: 0 auto; text-align: center;">
-      <p style="color: var(--text-secondary); line-height: 1.8; font-size: 1.05rem; margin-bottom: 2rem;">
+    <div style="max-width: 900px; margin: 0 auto; text-align: center;">
+      <p style="color: var(--text-secondary); line-height: 1.8; font-size: 1.05rem; margin-bottom: 1.5rem;">
         From quiz nights and live entertainment to cricket festivals and family fun days,
         there's always something happening at WOVCC. Our clubhouse is the heart of the
         Wickersley community — everyone's welcome, members and visitors alike.
       </p>
 
-      <!-- Search Bar -->
-      <div class="events-search-wrapper" style="max-width: 500px; margin: 0 auto;">
-        <input type="text" id="search-input" class="form-input events-search-input" placeholder="Search events..."
-          style="width: 100%; padding: 12px 16px; font-size: 1rem;" aria-label="Search events">
+      <div class="events-filters-container" style="margin-bottom: 0;">
+        <div class="events-filters-row" style="justify-content: center;">
+          <div id="event-category-filters" class="events-filter-tabs" role="group" aria-label="Filter events by category">
+            <button type="button" class="filter-tab active" data-event-category="" aria-pressed="true">All events</button>
+            {% for category in event_categories %}
+            <button type="button" class="filter-tab" data-event-category="{{ category }}" aria-pressed="false">{{ category }}</button>
+            {% endfor %}
+          </div>
+          <div class="events-search-container">
+            <input type="search" id="search-input" class="form-input events-search-input" placeholder="Search events"
+              aria-label="Search events">
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- Loading Skeleton (shown initially) -->
-<section class="section" id="events-skeleton-section" style="padding-top: 2rem; padding-bottom: 3rem;">
+{% macro server_event_card(event) %}
+<a href="/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}" class="event-card" style="text-decoration: none; color: inherit; display: block;">
+  <div class="event-card-image-container{% if event.image_url %} has-image{% endif %}">
+    <img src="{{ event.image_url or '/assets/logo.webp' }}" alt="{{ event.title }}" class="event-card-image" loading="lazy" width="640" height="360">
+  </div>
+  <div class="event-card-body">
+    <div class="event-card-date-tile event-card-date-tile--server">{{ event.date_display or event.date }}</div>
+    {% if event.category %}<div class="event-card-category">{{ event.category }}</div>{% endif %}
+    {% if event.event_status and event.event_status != 'scheduled' %}<div class="event-card-status event-status-{{ event.event_status }}">{{ event.event_status|replace('_', ' ') }}</div>{% endif %}
+    <h2 class="event-card-title">{{ event.title }}</h2>
+    <p class="event-card-description">{{ event.short_description }}</p>
+    <div class="event-card-meta">
+      {% if event.time %}<div class="event-card-meta-item"><span>Starts {{ event.time }}</span></div>{% endif %}
+      {% if event.location %}<div class="event-card-meta-item"><span>{{ event.location }}</span></div>{% endif %}
+      {% if event.offer_price is not none %}
+      <div class="event-card-utility">{% if event.offer_price == 0 %}Free admission{% else %}{{ event.offer_currency or 'GBP' }} {{ event.offer_price }}{% endif %}{% if event.offer_url %} · Tickets available{% endif %}</div>
+      {% endif %}
+      {% if event.performer_name %}<div class="event-card-utility">Featuring {{ event.performer_name }}</div>{% endif %}
+    </div>
+  </div>
+</a>
+{% endmacro %}
+
+{% if upcoming_events and upcoming_events|length > 0 %}
+<section id="events-server-rendered" class="section" style="padding-top: 0; padding-bottom: 2rem;">
+  <div class="container">
+    <div class="events-section-header" style="margin-bottom: 1.5rem;">
+      <h2 style="font-size: 1.75rem; margin: 0 0 0.5rem; font-weight: 700; color: var(--primary-color);">Next at WOVCC</h2>
+      <p style="color: var(--text-secondary); margin: 0;">The next confirmed events. Choose one for full details, booking and updates.</p>
+    </div>
+    <div class="events-grid">
+      {% for event in upcoming_events %}{{ server_event_card(event) }}{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Loading Skeleton, used for filtering and when server content is unavailable -->
+<section class="section" id="events-skeleton-section" hidden style="padding-top: 2rem; padding-bottom: 3rem; display: none;">
   <div class="container">
     <!-- Skeleton Header -->
     <div class="skeleton-section-header">
@@ -137,8 +183,8 @@
 <section id="events-error" class="events-load-error" role="alert" aria-live="assertive" hidden>
   <div class="container">
     <div class="events-load-error-card">
-      <strong>Events are temporarily unavailable.</strong>
-      <span>Please try again in a moment.</span>
+      <strong id="events-error-title">Events are temporarily unavailable.</strong>
+      <span id="events-error-message">Please try again in a moment.</span>
       <button type="button" id="events-retry" class="btn btn-outline">Retry</button>
     </div>
   </div>

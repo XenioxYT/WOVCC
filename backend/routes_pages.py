@@ -277,6 +277,7 @@ def events():
     past_events = []
     upcoming_count = 0
     past_count = 0
+    event_categories = []
 
     # SEO_LIMIT: Only embed this many events in the HTML for schema.org markup.
     # Keeping this small prevents the page from growing to hundreds of KB and
@@ -297,6 +298,14 @@ def events():
             upcoming_count = upcoming_query.count()
             upcoming = upcoming_query.order_by(Event.date.asc()).limit(SEO_LIMIT).all()
             upcoming_events = [e.to_dict(summary=True) for e in upcoming]
+            event_categories = sorted(
+                {
+                    row[0].strip()
+                    for row in upcoming_query.with_entities(Event.category).distinct().all()
+                    if row[0] and row[0].strip()
+                },
+                key=str.casefold
+            )[:12]
 
             past_query = db.query(Event).filter(
                 Event.is_published == True,
@@ -325,6 +334,7 @@ def events():
         past_events=past_events,
         all_events=all_events,
         schema_events=schema_events,
+        event_categories=event_categories,
         upcoming_count=upcoming_count,
         past_count=past_count
     )

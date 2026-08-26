@@ -247,6 +247,7 @@
                             >
                                 Email ${getSortIndicator('email')}
                             </th>
+                            <th style="padding: 12px; text-align: left; font-weight: 600;">Cards</th>
                             <th style="padding: 12px; text-align: center; font-weight: 600;">Status</th>
                             <th
                               style="padding: 12px; text-align: center; font-weight: 600; cursor: pointer;"
@@ -300,8 +301,10 @@
     }
     
     function createUserRow(user) {
-        // Security: Use escapeHtml to prevent XSS attacks
-        const escapeHtml = window.HTMLSanitizer ? window.HTMLSanitizer.escapeHtml : (str => String(str));
+        // Security: use the shared escaping helper, with a safe local fallback.
+        const escapeHtml = window.HTMLSanitizer ? window.HTMLSanitizer.escapeHtml : (str => String(str || '').replace(/[&<>'"]/g, character => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[character])));
         
         const memberBadge = user.is_member 
             ? '<span style="background: #d4edda; color: #155724; padding: 4px 10px; border-radius: 12px; font-size: 0.85rem; font-weight: 600;">Member</span>'
@@ -352,6 +355,15 @@
         ].filter(Boolean).map(escapeHtml);
         const addressText = safeAddressParts.join(', ');
         const hasContactInfo = Boolean((user.phone && String(user.phone).trim()) || safeAddressParts.length);
+        const membershipCards = user.membership && Array.isArray(user.membership.cards) ? user.membership.cards : [];
+        const cardSummary = membershipCards.length
+            ? membershipCards.map(card => {
+                const label = card.role === 'additional' ? 'Additional' : 'Primary';
+                const number = card.card_number || card.display_number || 'Awaiting number';
+                const state = card.state ? ` · ${card.state.replace(/_/g, ' ')}` : '';
+                return `<div style="font-size: 0.82rem; line-height: 1.45;"><strong>${escapeHtml(label)}:</strong> ${escapeHtml(number)}${escapeHtml(state)}</div>`;
+            }).join('')
+            : '<span style="font-size: 0.82rem; color: var(--text-light);">No card record</span>';
 
         // Additional card details section
         const safeSpouseName = user.spouse_card_name ? escapeHtml(user.spouse_card_name) : '';
@@ -400,6 +412,7 @@
                     ${spouseCardDetailsSection}
                 </td>
                 <td style="padding: 12px;">${safeEmail}</td>
+                <td style="padding: 12px; min-width: 150px;">${cardSummary}</td>
                 <td style="padding: 12px; text-align: center;">
                     ${memberBadge}${adminBadge}${spouseCardBadge}
                     <div style="margin-top: 5px;">
@@ -500,6 +513,188 @@
         }
         loadAdminUsers(currentPage);
     }
+
+    function adminEscapeHtml(value) {
+        const escape = window.HTMLSanitizer ? window.HTMLSanitizer.escapeHtml : (text => String(text || '').replace(/[&<>'"]/g, character => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[character])));
+        return escape(value);
+    }
+
+    function membershipDateForInput(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+    }
+
+    function membershipDateLabel(value) {
+        if (!value) return 'Not set';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? 'Not set' : date.toLocaleDateString('en-GB');
+    }
+
+    function cardStateLabel(state) {
+        return {
+            pending_assignment: 'Awaiting number',
+            issued: 'Issued',
+            linked: 'Linked',
+            lost: 'Lost',
+            replaced: 'Replaced',
+            retired: 'Retired'
+        }[state] || 'Awaiting update';
+    }
+
+    function showAdminMembershipMessage(message, kind) {
+        const output = document.getElementById('admin-membership-message');
+        if (!output) return;
+        output.hidden = false;
+        output.className = `form-message ${kind === 'success' ? 'form-success' : 'form-error'}`;
+        output.textContent = message;
+    }
+
+    function renderAdminMembership(membership) {
+        const summary = document.getElementById('admin-membership-summary');
+        const cardContainer = document.getElementById('admin-membership-cards');
+        const addButton = document.querySelector('[data-admin-membership-action="add-card"]');
+        const renewalButton = document.querySelector('[data-admin-membership-action="record-renewal"]');
+        const renewedAt = document.getElementById('admin-renewed-at');
+        const validUntil = document.getElementById('admin-valid-until');
+        const today = new Date().toISOString().slice(0, 10);
+
+        if (!membership) {
+            if (summary) summary.textContent = 'This user does not currently have a club membership record.';
+            if (cardContainer) cardContainer.innerHTML = '';
+            if (addButton) addButton.disabled = true;
+            if (renewalButton) renewalButton.disabled = true;
+            return;
+        }
+
+        if (summary) {
+            summary.innerHTML = `<strong style="color: var(--text-dark);">${adminEscapeHtml(membership.status_label || membership.status || 'Membership')}</strong><br>` +
+                `<span>${adminEscapeHtml(membership.tier || 'Membership')} · valid until ${adminEscapeHtml(membershipDateLabel(membership.valid_until))} · ${membership.cards ? membership.cards.length : 0} physical card(s)</span>`;
+        }
+        if (addButton) addButton.disabled = false;
+        if (renewalButton) renewalButton.disabled = false;
+        if (renewedAt && !renewedAt.value) renewedAt.value = today;
+        if (validUntil && !validUntil.value) validUntil.value = '';
+
+        const cards = Array.isArray(membership.cards) ? membership.cards : [];
+        if (cardContainer) {
+            cardContainer.innerHTML = cards.length ? cards.map(card => {
+                const id = Number(card.id);
+                const states = ['pending_assignment', 'issued', 'linked', 'lost', 'replaced', 'retired'];
+                const options = states.map(state => `<option value="${state}"${state === card.state ? ' selected' : ''}>${adminEscapeHtml(cardStateLabel(state))}</option>`).join('');
+                return `<div style="padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--secondary-bg);">` +
+                    `<div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 10px;"><strong style="color: var(--text-dark);">${adminEscapeHtml(card.role === 'additional' ? 'Additional card' : 'Primary card')}</strong><span style="font-size: 0.82rem; color: var(--text-light);">${adminEscapeHtml(cardStateLabel(card.state))}</span></div>` +
+                    `<div class="form-group"><label class="form-label" for="admin-card-number-${id}">Printed number</label><input id="admin-card-number-${id}" class="form-input" maxlength="64" value="${adminEscapeHtml(card.card_number || '')}" placeholder="Awaiting issue"></div>` +
+                    `<div class="form-group"><label class="form-label" for="admin-card-name-${id}">Cardholder name</label><input id="admin-card-name-${id}" class="form-input" value="${adminEscapeHtml(card.holder_name || '')}"></div>` +
+                    `<div class="form-group"><label class="form-label" for="admin-card-email-${id}">Cardholder email</label><input id="admin-card-email-${id}" class="form-input" type="email" value="${adminEscapeHtml(card.holder_email || '')}"></div>` +
+                    `<div class="form-group"><label class="form-label" for="admin-card-state-${id}">Card state</label><select id="admin-card-state-${id}" class="form-input">${options}</select></div>` +
+                    `<button type="button" class="btn btn-outline" data-admin-membership-action="save-card" data-card-id="${id}">Save card</button></div>`;
+            }).join('') : '<p style="margin: 0; color: var(--text-light);">No physical cards are recorded yet.</p>';
+        }
+    }
+
+    async function loadAdminMembership(userId) {
+        const summary = document.getElementById('admin-membership-summary');
+        if (summary) summary.textContent = 'Loading membership details…';
+        try {
+            const response = await window.WOVCCAuth.authenticatedFetch(`/admin/users/${userId}/membership`);
+            const data = await response.json();
+            if (!data.success) throw new Error(data.error || 'Could not load membership details.');
+            renderAdminMembership(data.membership);
+            return data.membership;
+        } catch (error) {
+            if (summary) summary.textContent = error.message || 'Could not load membership details.';
+            return null;
+        }
+    }
+
+    async function addAdminMembershipCard() {
+        if (!currentEditingUser) return;
+        const number = document.getElementById('admin-new-card-number');
+        const holderName = document.getElementById('admin-new-card-holder-name');
+        const holderEmail = document.getElementById('admin-new-card-holder-email');
+        try {
+            const response = await window.WOVCCAuth.authenticatedFetch(`/admin/users/${currentEditingUser.id}/membership/cards`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    role: 'additional',
+                    card_number: number ? number.value.trim() : '',
+                    holder_name: holderName ? holderName.value.trim() : '',
+                    holder_email: holderEmail ? holderEmail.value.trim() : ''
+                })
+            });
+            const data = await response.json();
+            if (!data.success) throw new Error(data.error || 'Could not add the physical card.');
+            if (number) number.value = '';
+            if (holderName) holderName.value = '';
+            if (holderEmail) holderEmail.value = '';
+            await loadAdminMembership(currentEditingUser.id);
+            await loadAdminUsers(currentPage);
+            showAdminMembershipMessage('Physical card added.', 'success');
+        } catch (error) {
+            showAdminMembershipMessage(error.message || 'Could not add the physical card.', 'error');
+        }
+    }
+
+    async function saveAdminMembershipCard(cardId) {
+        const number = document.getElementById(`admin-card-number-${cardId}`);
+        const holderName = document.getElementById(`admin-card-name-${cardId}`);
+        const holderEmail = document.getElementById(`admin-card-email-${cardId}`);
+        const state = document.getElementById(`admin-card-state-${cardId}`);
+        try {
+            const response = await window.WOVCCAuth.authenticatedFetch(`/admin/membership-cards/${cardId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    card_number: number ? number.value.trim() : '',
+                    holder_name: holderName ? holderName.value.trim() : '',
+                    holder_email: holderEmail ? holderEmail.value.trim() : '',
+                    state: state ? state.value : 'pending_assignment'
+                })
+            });
+            const data = await response.json();
+            if (!data.success) throw new Error(data.error || 'Could not update the physical card.');
+            if (currentEditingUser) await loadAdminMembership(currentEditingUser.id);
+            await loadAdminUsers(currentPage);
+            showAdminMembershipMessage('Physical card updated.', 'success');
+        } catch (error) {
+            showAdminMembershipMessage(error.message || 'Could not update the physical card.', 'error');
+        }
+    }
+
+    async function recordAdminMembershipRenewal() {
+        if (!currentEditingUser) return;
+        const renewedAt = document.getElementById('admin-renewed-at');
+        const validUntil = document.getElementById('admin-valid-until');
+        const note = document.getElementById('admin-renewal-note');
+        if (!validUntil || !validUntil.value) {
+            showAdminMembershipMessage('Enter the date the membership is valid until.', 'error');
+            return;
+        }
+        try {
+            const response = await window.WOVCCAuth.authenticatedFetch(`/admin/users/${currentEditingUser.id}/membership/renewals`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    renewed_at: renewedAt && renewedAt.value ? renewedAt.value : null,
+                    valid_until: validUntil.value,
+                    note: note ? note.value.trim() : ''
+                })
+            });
+            const data = await response.json();
+            if (!data.success) throw new Error(data.error || 'Could not record the in-club renewal.');
+            if (note) note.value = '';
+            await loadAdminMembership(currentEditingUser.id);
+            await loadAdminUsers(currentPage);
+            await loadAdminStats();
+            showAdminMembershipMessage('In-club renewal recorded for every card on this membership.', 'success');
+        } catch (error) {
+            showAdminMembershipMessage(error.message || 'Could not record the in-club renewal.', 'error');
+        }
+    }
     
     function openEditUserModal(user) {
         currentEditingUser = user;
@@ -511,11 +706,7 @@
         document.getElementById('user-is-member').checked = user.is_member;
         document.getElementById('user-is-admin').checked = user.is_admin;
         document.getElementById('user-newsletter').checked = user.newsletter;
-        document.getElementById('user-payment-status').value = user.payment_status || 'pending';
         document.getElementById('user-membership-tier').value = user.membership_tier || 'Annual Member';
-        document.getElementById('user-expiry-date').value = user.membership_expiry_date 
-            ? new Date(user.membership_expiry_date).toISOString().slice(0, 10)
-            : '';
         document.getElementById('user-phone').value = user.phone || '';
         document.getElementById('user-address-line1').value = user.address_line1 || '';
         document.getElementById('user-address-line2').value = user.address_line2 || '';
@@ -538,9 +729,18 @@
 
         document.getElementById('user-modal-title').textContent = `Edit User: ${user.name}`;
         document.getElementById('user-submit-btn').textContent = 'Update User';
+        const membershipMessage = document.getElementById('admin-membership-message');
+        const renewedAt = document.getElementById('admin-renewed-at');
+        const validUntil = document.getElementById('admin-valid-until');
+        const renewalNote = document.getElementById('admin-renewal-note');
+        if (membershipMessage) membershipMessage.hidden = true;
+        if (renewedAt) renewedAt.value = new Date().toISOString().slice(0, 10);
+        if (validUntil) validUntil.value = '';
+        if (renewalNote) renewalNote.value = '';
         
         modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
+        loadAdminMembership(user.id);
     }
     
     function closeUserModal() {
@@ -570,9 +770,7 @@
             is_member: document.getElementById('user-is-member').checked,
             is_admin: document.getElementById('user-is-admin').checked,
             newsletter: document.getElementById('user-newsletter').checked,
-            payment_status: document.getElementById('user-payment-status').value,
             membership_tier: document.getElementById('user-membership-tier').value,
-            membership_expiry_date: document.getElementById('user-expiry-date').value || null,
             phone: valueOrNull('user-phone'),
             address_line1: valueOrNull('user-address-line1'),
             address_line2: valueOrNull('user-address-line2'),
@@ -716,6 +914,22 @@
         if (closeUserBtn) {
             e.preventDefault();
             closeUserModal();
+            return;
+        }
+
+        // Membership/card actions in the user modal
+        const membershipAction = e.target.closest('[data-admin-membership-action]');
+        if (membershipAction) {
+            e.preventDefault();
+            const action = membershipAction.getAttribute('data-admin-membership-action');
+            if (action === 'add-card') {
+                addAdminMembershipCard();
+            } else if (action === 'save-card') {
+                const cardId = Number(membershipAction.getAttribute('data-card-id'));
+                if (Number.isFinite(cardId)) saveAdminMembershipCard(cardId);
+            } else if (action === 'record-renewal') {
+                recordAdminMembershipRenewal();
+            }
             return;
         }
 

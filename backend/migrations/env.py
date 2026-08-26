@@ -18,7 +18,10 @@ load_dotenv()
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 # Import Base and all models to ensure they're registered with metadata
-from database import Base, User, PendingRegistration, Event, EventInterest, ContentSnippet, Sponsor
+from database import (
+    Base, User, PendingRegistration, Event, EventInterest, ContentSnippet, Sponsor,
+    Membership, MembershipCard, MembershipRenewal,
+)
 
 # Try to import LiveConfig and ScrapedData if they exist (for forward compatibility)
 try:

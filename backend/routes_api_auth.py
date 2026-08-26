@@ -10,7 +10,14 @@ import os
 import secrets
 import stripe
 
-from database import get_db, User, PendingRegistration
+from database import get_db, User, PendingRegistration, Membership, MembershipCard
+from membership_service import (
+    card_can_be_linked_by_user,
+    ensure_membership_for_user,
+    membership_summary,
+    normalise_card_number,
+    utcnow_naive,
+)
 from auth import (
     hash_password, verify_password, generate_token, require_auth, 
     get_refresh_token_from_request, verify_token, validate_password_strength
@@ -430,6 +437,91 @@ def get_profile(user):
     # No caching for user profile to prevent stale data
     resp.headers['Vary'] = 'Authorization'
     return resp
+
+
+@auth_api_bp.route('/user/membership', methods=['GET'])
+@require_auth
+def get_membership(user):
+    """Return the verified physical-club membership view for the signed-in user."""
+    db = next(get_db())
+    try:
+        db_user = db.query(User).filter(User.id == user.id).first()
+        if not db_user or not db_user.is_member:
+            return jsonify({'success': False, 'error': 'No club membership is available for this account.'}), 404
+
+        membership = db.query(Membership).filter(Membership.owner_user_id == db_user.id).first()
+        if membership is None:
+            # Defensive support for a post-migration edge case. Normal reads do
+            # not alter an existing membership, but an old account that somehow
+            # missed the backfill receives its legacy-equivalent record once.
+            membership = ensure_membership_for_user(db, db_user)
+            db.commit()
+            db.refresh(membership)
+
+        response = jsonify({'success': True, 'membership': membership_summary(membership)})
+        response.headers['Vary'] = 'Authorization'
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    finally:
+        db.close()
+
+
+@auth_api_bp.route('/user/membership/cards/link', methods=['POST'])
+@require_auth
+def link_membership_card(user):
+    """Link an issued physical card to its eligible website account.
+
+    Card entry is intentionally not a renewal or entitlement action. It only
+    records which existing issued card belongs to this signed-in user.
+    """
+    data = request.get_json() or {}
+    try:
+        card_number = normalise_card_number(data.get('card_number'))
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+
+    db = next(get_db())
+    try:
+        db_user = db.query(User).filter(User.id == user.id).first()
+        if not db_user or not db_user.is_member:
+            return jsonify({'success': False, 'error': 'No club membership is available for this account.'}), 404
+
+        card = db.query(MembershipCard).filter(MembershipCard.card_number == card_number).first()
+        unavailable_error = 'We could not link that card number to this account. Please check it or ask at the club.'
+        if not card:
+            return jsonify({'success': False, 'error': unavailable_error}), 400
+
+        if card.state == 'linked' and card.linked_user_id == db_user.id:
+            return jsonify({
+                'success': True,
+                'message': 'That membership card is already linked to this account.',
+                'membership': membership_summary(card.membership),
+            })
+
+        if card.state != 'issued' or card.linked_user_id is not None:
+            return jsonify({'success': False, 'error': unavailable_error}), 400
+
+        if not card_can_be_linked_by_user(card, db_user):
+            logger.warning('[MEMBERSHIP] Rejected card link for user_id=%s card_id=%s', db_user.id, card.id)
+            return jsonify({'success': False, 'error': unavailable_error}), 400
+
+        card.linked_user_id = db_user.id
+        card.linked_at = utcnow_naive()
+        card.state = 'linked'
+        db.commit()
+        db.refresh(card)
+
+        return jsonify({
+            'success': True,
+            'message': 'Your physical membership card is now linked to this account.',
+            'membership': membership_summary(card.membership),
+        })
+    except Exception as exc:
+        db.rollback()
+        logger.error('[MEMBERSHIP] Failed to link card: %s', exc, exc_info=True)
+        return jsonify({'success': False, 'error': 'We could not link that card at the moment. Please try again.'}), 500
+    finally:
+        db.close()
 
 
 @auth_api_bp.route('/user/update', methods=['POST'])
