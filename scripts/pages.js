@@ -157,7 +157,7 @@
     }
 
     if (heroTitle && user.name) heroTitle.textContent = 'Welcome back, ' + user.name + '!';
-    if (heroSubtitle) heroSubtitle.textContent = 'Your membership, physical cards and club benefits in one place';
+    if (heroSubtitle) heroSubtitle.textContent = 'Your membership and club benefits in one place';
 
     updateMembershipInfo(user, null);
     window.WOVCCAuth.refreshUserProfile().then(function (freshUser) {
@@ -168,7 +168,6 @@
     loadMembershipDashboard();
 
     setupContactDetailsForm();
-    setupMembershipCardLinkForm();
     setupSpouseCardButton();
     setupEmailChangeForm();
     setupAccountDeletion();
@@ -188,101 +187,14 @@
     checkSpouseCardUrlParams();
   }
 
-  function escapeMembershipText(value) {
-    return String(value || '').replace(/[&<>'"]/g, function (character) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character];
-    });
-  }
-
   function formatMembershipDate(value) {
-    if (!value) return '-';
-    var date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '-';
-    return date.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
-  }
-
-  function cardStateLabel(state) {
-    var labels = {
-      pending_assignment: 'Awaiting number',
-      issued: 'Ready to link',
-      linked: 'Linked',
-      lost: 'Lost',
-      replaced: 'Replaced',
-      retired: 'Retired'
-    };
-    return labels[state] || 'Awaiting update';
-  }
-
-  function renderMembershipCards(membership) {
-    var container = document.getElementById('membership-cards-list');
-    if (!container) return;
-    var cards = membership && Array.isArray(membership.cards) ? membership.cards : [];
-    var sharedNumber = membership ? (membership.membership_number || '') : '';
-
-    var numberDisplay = document.getElementById('membership-number-display');
-    var numberNote = document.getElementById('membership-number-note');
-    var allLinkedMessage = document.getElementById('membership-cards-all-linked');
-    if (allLinkedMessage) allLinkedMessage.remove();
-
-    var anyUnlinked = cards.some(function (card) { return card.state === 'issued'; });
-
-    if (numberDisplay) numberDisplay.textContent = sharedNumber || 'Not issued yet';
-    if (numberNote) {
-      if (!sharedNumber) {
-        numberNote.textContent = 'The club will give you your membership number once your cards are printed.';
-      } else if (anyUnlinked) {
-        numberNote.textContent = 'Enter your membership number above to link every card on this membership to your account.';
-      } else {
-        numberNote.textContent = 'Linked to your account — it covers every card on this membership.';
-      }
+      if (!value) return '-';
+      var date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '-';
+      return date.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
     }
 
-    if (!cards.length) {
-      container.innerHTML = '<p class="card-empty-state">No physical cards have been added to this membership yet. Please ask at the club if you believe this is incorrect.</p>';
-      var emptyForm = document.getElementById('link-membership-card-form');
-      if (emptyForm) emptyForm.style.display = 'none';
-      return;
-    }
-
-    container.innerHTML = cards.map(function (card) {
-      var role = card.role === 'additional' ? 'Additional card' : 'Primary card';
-      var state = card.state || 'pending_assignment';
-      var stateNote = '';
-      if (state === 'pending_assignment') {
-        stateNote = 'The club has not printed this card yet. Ask at the club if you expected it.';
-      } else if (state === 'issued') {
-        stateNote = 'Waiting for you to link it with the membership number above.';
-      } else if (state === 'linked') {
-        stateNote = card.linked_at ? 'Linked to this account on ' + formatMembershipDate(card.linked_at) + '.' : 'Linked to this account.';
-      } else {
-        stateNote = 'Replaced or no longer in use. Ask at the club if this looks wrong.';
-      }
-      var holder = card.holder_name
-        ? '<span class="physical-card-holder">' + escapeMembershipText(card.holder_name) + '</span>'
-        : '';
-      var metaBits = [];
-      if (card.issued_at) metaBits.push('Issued ' + formatMembershipDate(card.issued_at));
-      var meta = metaBits.length ? '<span class="physical-card-meta">' + escapeMembershipText(metaBits.join(' · ')) + '</span>' : '';
-      return '<div class="physical-card-tile is-' + escapeMembershipText(state) + '">' +
-        '<div class="physical-card-topline"><strong>' + escapeMembershipText(role) + '</strong>' +
-        '<span class="physical-card-state is-' + escapeMembershipText(state) + '">' + escapeMembershipText(cardStateLabel(state)) + '</span></div>' +
-        holder + meta +
-        '<p class="physical-card-note">' + escapeMembershipText(stateNote) + '</p>' +
-        '</div>';
-    }).join('');
-
-    var linkForm = document.getElementById('link-membership-card-form');
-    if (linkForm) linkForm.style.display = (sharedNumber && anyUnlinked) ? '' : 'none';
-    if (sharedNumber && !anyUnlinked) {
-      var done = document.createElement('p');
-      done.id = 'membership-cards-all-linked';
-      done.className = 'card-empty-state';
-      done.textContent = 'Every card on this membership is linked to your account.';
-      container.appendChild(done);
-    }
-  }
-
-  function updateMembershipInfo(user, membership) {
+    function updateMembershipInfo(user, membership) {
     var canonical = membership || null;
     var type = canonical ? canonical.tier : user.membership_tier;
     var status = canonical ? canonical.status : (user.payment_status || 'pending');
@@ -320,13 +232,9 @@
     }
     if (daysRemainingContainer) daysRemainingContainer.style.display = 'block';
 
-    renderMembershipCards(canonical);
-
     var spouseCardAddon = document.getElementById('spouse-card-addon');
     var spouseCardStatus = document.getElementById('spouse-card-status');
-    var hasAdditionalCard = Boolean(user.has_spouse_card) || Boolean(canonical && canonical.cards && canonical.cards.some(function (card) {
-      return card.role === 'additional';
-    }));
+    var hasAdditionalCard = Boolean(user.has_spouse_card);
     if (spouseCardAddon) spouseCardAddon.style.display = hasAdditionalCard ? 'none' : 'block';
     if (spouseCardStatus) spouseCardStatus.style.display = hasAdditionalCard ? 'block' : 'none';
 
@@ -360,68 +268,9 @@
         return null;
       })
       .catch(function (error) {
-        console.warn('[Membership] Could not load card details:', error);
+        console.warn('[Membership] Could not load membership details:', error);
         return null;
       });
-  }
-
-  function showMembershipCardMessage(message, kind) {
-    var output = document.getElementById('link-membership-card-message');
-    if (!output) return;
-    output.hidden = false;
-    output.className = 'form-message ' + (kind === 'success' ? 'form-success' : 'form-error');
-    output.textContent = message;
-  }
-
-  function setupMembershipCardLinkForm() {
-    var form = document.getElementById('link-membership-card-form');
-    if (!form) return;
-    var freshForm = form.cloneNode(true);
-    form.parentNode.replaceChild(freshForm, form);
-    form = freshForm;
-
-    form.addEventListener('submit', function (event) {
-      event.preventDefault();
-      var input = document.getElementById('membership-card-number');
-      var button = document.getElementById('link-membership-card-button');
-      var cardNumber = input ? input.value.trim() : '';
-      if (!cardNumber) {
-        showMembershipCardMessage('Enter the printed number from your physical membership card.', 'error');
-        return;
-      }
-      if (!window.WOVCCAuth || !window.WOVCCAuth.authenticatedFetch) return;
-
-      var originalText = button ? button.textContent : '';
-      if (button) {
-        button.disabled = true;
-        button.textContent = 'Adding…';
-      }
-      var message = document.getElementById('link-membership-card-message');
-      if (message) message.hidden = true;
-
-      window.WOVCCAuth.authenticatedFetch('/user/membership/cards/link', {
-        method: 'POST',
-        body: JSON.stringify({ card_number: cardNumber })
-      }).then(function (response) { return response.json(); })
-        .then(function (data) {
-          if (!data.success) {
-            showMembershipCardMessage(data.error || 'We could not add that card number. Please check it or ask at the club.', 'error');
-            return;
-          }
-          if (input) input.value = '';
-          var user = window.WOVCCAuth.getCurrentUser();
-          if (user && data.membership) updateMembershipInfo(user, data.membership);
-          showMembershipCardMessage(data.message || 'Your physical card is now linked to this account.', 'success');
-          notify('Membership card linked', 'success');
-        }).catch(function () {
-          showMembershipCardMessage('We could not reach the club system. Please try again.', 'error');
-        }).finally(function () {
-          if (button) {
-            button.disabled = false;
-            button.textContent = originalText;
-          }
-        });
-    });
   }
 
   function setupContactDetailsForm() {

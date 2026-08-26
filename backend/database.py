@@ -68,9 +68,6 @@ class User(Base):
         'Membership', back_populates='owner', uselist=False,
         cascade='all, delete-orphan', foreign_keys='Membership.owner_user_id'
     )
-    linked_membership_cards = relationship(
-        'MembershipCard', back_populates='linked_user', foreign_keys='MembershipCard.linked_user_id'
-    )
     recorded_membership_renewals = relationship(
         'MembershipRenewal', back_populates='recorded_by', foreign_keys='MembershipRenewal.recorded_by_user_id'
     )
@@ -115,14 +112,12 @@ class User(Base):
 
 
 class Membership(Base):
-    """Canonical club membership entitlement shared by one or more physical cards."""
+    """Canonical club membership entitlement (number-less, spouse flag lives on User)."""
     __tablename__ = 'memberships'
 
     id = Column(Integer, primary_key=True, index=True)
     owner_user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
     tier = Column(String(100), nullable=False, default='Annual Member', server_default='Annual Member')
-    # One number per membership, printed on every physical card (primary and additional).
-    membership_number = Column(String(64), unique=True, nullable=True, index=True)
     # Expiry is calculated from valid_until; state only represents an explicit pending/cancelled override.
     state = Column(String(32), nullable=False, default='active', server_default='active', index=True)
     valid_from = Column(DateTime, nullable=True)
@@ -131,31 +126,7 @@ class Membership(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     owner = relationship('User', back_populates='membership', foreign_keys=[owner_user_id])
-    cards = relationship('MembershipCard', back_populates='membership', cascade='all, delete-orphan', order_by='MembershipCard.id')
     renewals = relationship('MembershipRenewal', back_populates='membership', cascade='all, delete-orphan', order_by='MembershipRenewal.created_at')
-
-
-class MembershipCard(Base):
-    """A physical card associated with a membership, optionally linked to a website account."""
-    __tablename__ = 'membership_cards'
-
-    id = Column(Integer, primary_key=True, index=True)
-    membership_id = Column(Integer, ForeignKey('memberships.id', ondelete='CASCADE'), nullable=False, index=True)
-    # Mirrors memberships.membership_number. Every card on the same membership
-    # prints the SAME number, so this column is not unique.
-    card_number = Column(String(64), nullable=True, index=True)
-    card_role = Column(String(24), nullable=False, default='primary', server_default='primary')
-    state = Column(String(32), nullable=False, default='pending_assignment', server_default='pending_assignment', index=True)
-    holder_name = Column(String(255), nullable=True)
-    holder_email = Column(String(255), nullable=True, index=True)
-    linked_user_id = Column(Integer, ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
-    issued_at = Column(DateTime, nullable=True)
-    linked_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-
-    membership = relationship('Membership', back_populates='cards', foreign_keys=[membership_id])
-    linked_user = relationship('User', back_populates='linked_membership_cards', foreign_keys=[linked_user_id])
 
 
 class MembershipRenewal(Base):

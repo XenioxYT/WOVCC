@@ -10,13 +10,10 @@ import os
 import secrets
 import stripe
 
-from database import get_db, User, PendingRegistration, Membership, MembershipCard
+from database import get_db, User, PendingRegistration, Membership
 from membership_service import (
     ensure_membership_for_user,
-    link_membership_cards_to_user,
-    membership_can_be_linked_by_user,
     membership_summary,
-    normalise_card_number,
     utcnow_naive,
 )
 from auth import (
@@ -461,69 +458,10 @@ def get_membership(user):
             db.commit()
             db.refresh(membership)
 
-        response = jsonify({'success': True, 'membership': membership_summary(membership, include_full_card_numbers=True)})
+        response = jsonify({'success': True, 'membership': membership_summary(membership)})
         response.headers['Vary'] = 'Authorization'
         response.headers['Cache-Control'] = 'no-store'
         return response
-    finally:
-        db.close()
-
-
-@auth_api_bp.route('/user/membership/cards/link', methods=['POST'])
-@require_auth
-def link_membership_card(user):
-    """Link a membership (and every card on it) to its eligible website account.
-
-    Card entry is intentionally not a renewal or entitlement action. It only
-    records which existing membership belongs to this signed-in user. One
-    membership number is printed on every card of the membership, so entering
-    it once links the primary and additional cards together.
-    """
-    data = request.get_json() or {}
-    raw_number = data.get('card_number') or data.get('membership_number')
-    try:
-        card_number = normalise_card_number(raw_number)
-    except ValueError as exc:
-        return jsonify({'success': False, 'error': str(exc)}), 400
-
-    db = next(get_db())
-    try:
-        db_user = db.query(User).filter(User.id == user.id).first()
-        if not db_user:
-            return jsonify({'success': False, 'error': 'Account not found.'}), 404
-
-        membership = db.query(Membership).filter(Membership.owner_user_id == db_user.id).first()
-        if membership is None and not db_user.is_member:
-            return jsonify({'success': False, 'error': 'No club membership is available for this account.'}), 404
-
-        unavailable_error = 'We could not link that number to this account. Please check it or ask at the club.'
-
-        # The shared membership number is canonical; card_number lookup keeps
-        # historical records linked while staff complete the rollout.
-        target = db.query(Membership).filter(Membership.membership_number == card_number).first()
-        if target is None:
-            card = db.query(MembershipCard).filter(MembershipCard.card_number == card_number).first()
-            if card:
-                target = card.membership
-        if target is None:
-            return jsonify({'success': False, 'error': unavailable_error}), 400
-
-        if not membership_can_be_linked_by_user(target, db_user):
-            logger.warning('[MEMBERSHIP] Rejected membership link for user_id=%s membership_id=%s', db_user.id, target.id)
-            return jsonify({'success': False, 'error': unavailable_error}), 400
-
-        target, already_linked = link_membership_cards_to_user(db, target, db_user)
-
-        return jsonify({
-            'success': True,
-            'message': 'That membership is already linked to this account — every card is included.' if already_linked
-            else 'Your membership number is now linked to this account. Every card on this membership is included.',
-            'membership': membership_summary(target, include_full_card_numbers=True),
-        })
-    except Exception as exc:
-        db.rollback()
-        logger.error('[MEMBERSHIP] Failed to link card: %s', exc, exc_info=True)
-        return jsonify({'success': False, 'error': 'We could not link that card at the moment. Please try again.'}), 500
     finally:
         db.close()
 

@@ -49,8 +49,7 @@
           </div>
           <h3>Membership Status</h3>
         </div>
-        <div class="membership-card-body membership-card-status-body">
-          <div class="status-summary">
+        <div class="membership-card-body">
             <div class="status-badge-container">
               <span id="membership-status" class="status-badge status-active">Active</span>
             </div>
@@ -72,47 +71,12 @@
               <span class="days-label">Days Remaining</span>
               <span id="days-remaining" class="days-value">-</span>
             </div>
-            <p class="membership-renewal-note">Renewals are completed in person at the club. One confirmed renewal covers every physical card on this membership.</p>
-          </div>
-
-          <div class="membership-number-panel">
-            <span class="detail-label">Membership number</span>
-            <div id="membership-number-display" class="membership-number-value">—</div>
-            <p id="membership-number-note" class="membership-number-note">Loading your membership details…</p>
+            <p class="membership-renewal-note">Renewals are completed in person at the club. One confirmed renewal covers the additional card too.</p>
           </div>
         </div>
-      </div>
-
-      <!-- Physical Cards -->
-      <div class="membership-card membership-card-cards">
-        <div class="membership-card-header">
-          <div class="membership-card-icon card-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-              <line x1="2" y1="10" x2="22" y2="10"></line>
-            </svg>
-          </div>
-          <h3>Physical Membership Cards</h3>
-        </div>
-        <div class="membership-card-body">
-          <p class="card-section-intro">Your primary and additional cards share one membership number. Once the club has printed your cards, enter the number once to link every card to this account.</p>
-          <div id="membership-cards-list" class="physical-card-list" aria-live="polite">
-            <p class="card-empty-state">Loading your cards…</p>
-          </div>
-          <form id="link-membership-card-form" class="link-card-form">
-            <label class="form-label" for="membership-card-number">Enter your membership number</label>
-            <div class="link-card-controls">
-              <input id="membership-card-number" class="form-input" type="text" maxlength="64" autocomplete="off" placeholder="Number printed on your card" required>
-              <button id="link-membership-card-button" class="btn btn-primary" type="submit">Link membership</button>
-            </div>
-            <p class="link-card-help">Both of your cards print this same number. Linking it connects every card on your membership to this account — it never renews a membership or changes your expiry date.</p>
-          </form>
-          <div id="link-membership-card-message" class="form-message" role="status" hidden></div>
-        </div>
-      </div>
 
       <!-- Benefits Card -->
-      <div class="membership-card">
+      <div class="membership-card membership-card-benefits">
         <div class="membership-card-header">
           <div class="membership-card-icon benefits-icon">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -475,47 +439,8 @@
     grid-column: 1 / -1;
   }
 
-  .membership-card-status-body {
-    display: flex;
-    gap: 24px;
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-
-  .status-summary {
-    flex: 1 1 340px;
-    min-width: 260px;
-  }
-
-  .membership-number-panel {
-    flex: 1 1 280px;
-    min-width: 240px;
-    background: var(--secondary-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    padding: 18px 20px;
-  }
-
-  .membership-number-panel .detail-label {
-    display: block;
-    margin-bottom: 6px;
-  }
-
-  .membership-number-value {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 1.7rem;
-    font-weight: 700;
-    letter-spacing: 2.5px;
-    color: var(--text-dark);
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-  }
-
-  .membership-number-note {
-    margin: 10px 0 0;
-    color: var(--text-light);
-    font-size: 0.85rem;
-    line-height: 1.5;
+  .membership-card-benefits {
+    grid-column: 1 / -1;
   }
 
   /* Cards */
@@ -839,6 +764,9 @@
     list-style: none;
     padding: 0;
     margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px 28px;
   }
 
   .benefits-list li {
@@ -1270,12 +1198,8 @@
       padding-top: 24px;
     }
 
-    .membership-card-status-body {
-      flex-direction: column;
-    }
-
-    .membership-number-panel {
-      width: 100%;
+    .benefits-list {
+      grid-template-columns: 1fr;
     }
 
     .membership-header {
@@ -1335,11 +1259,6 @@
   @media screen and (max-width: 480px) {
     .membership-welcome h2 {
       font-size: 1.3rem;
-    }
-
-    .membership-number-value {
-      font-size: 1.35rem;
-      letter-spacing: 1.5px;
     }
 
     .membership-card-body {
