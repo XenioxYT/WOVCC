@@ -169,7 +169,7 @@
         
         return response;
     }
-    async function signup(name, email, password, newsletter = false, includeSpouseCard = false) {
+    async function signup(name, email, password, newsletter = false, contactDetails = {}, includeSpouseCard = false, spouseCardDetails = {}) {
         try {
             // SECURITY: Do NOT store password in localStorage
             // The activation token passed via URL after payment is used for secure activation
@@ -184,7 +184,21 @@
                     email,
                     password,
                     newsletter,
-                    includeSpouseCard
+                    phone: contactDetails.phone || '',
+                    addressLine1: contactDetails.address1 || '',
+                    addressLine2: contactDetails.address2 || '',
+                    city: contactDetails.city || '',
+                    postalCode: contactDetails.postcode || '',
+                    country: contactDetails.country || '',
+                    includeSpouseCard,
+                    spouseCardName: includeSpouseCard ? (spouseCardDetails.name || '') : '',
+                    spouseCardEmail: includeSpouseCard ? (spouseCardDetails.email || '') : '',
+                    spouseCardPhone: includeSpouseCard ? (spouseCardDetails.phone || '') : '',
+                    spouseCardAddress1: includeSpouseCard ? (spouseCardDetails.address1 || '') : '',
+                    spouseCardAddress2: includeSpouseCard ? (spouseCardDetails.address2 || '') : '',
+                    spouseCardCity: includeSpouseCard ? (spouseCardDetails.city || '') : '',
+                    spouseCardPostcode: includeSpouseCard ? (spouseCardDetails.postcode || '') : '',
+                    spouseCardCountry: includeSpouseCard ? (spouseCardDetails.country || '') : ''
                 })
             });
             

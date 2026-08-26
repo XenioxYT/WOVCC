@@ -22,6 +22,7 @@ from urllib.parse import urlparse
 # Import application modules
 from database import init_db
 from signup_logger import init_signup_activity_table
+from time_utils import SITE_TIMEZONE_NAME, local_today
 
 # Configure logging
 logging.basicConfig(
@@ -367,10 +368,12 @@ def inject_app_config():
             'site_base_url': SITE_BASE_URL,
             'is_debug': DEBUG,
             'environment': os.environ.get('ENVIRONMENT', 'development' if DEBUG else 'production'),
+            'timezone': SITE_TIMEZONE_NAME,
             'google_maps_api_key': os.environ.get('GOOGLE_MAPS_API_KEY', '')
         },
         'site_base_url': SITE_BASE_URL,
-        'asset_version': ASSET_VERSION
+        'asset_version': ASSET_VERSION,
+        'current_year': local_today().year
     }
 
 
@@ -446,12 +449,28 @@ app.register_blueprint(beer_images_api_bp)
 # ========================================
 @app.after_request
 def add_security_headers(response):
-    """Add security and default cache-control headers to all responses"""
-    # Add default no-cache headers for dynamic content
+    """Add security headers and short caching for public API snapshots."""
     if 'Cache-Control' not in response.headers:
-        response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-        response.headers['Pragma'] = 'no-cache'
-        response.headers['Expires'] = '0'
+        public_api_paths = {
+            '/api/data',
+            '/api/events',
+            '/api/health',
+            '/api/sponsors',
+            '/api/beer-images',
+            '/api/content',
+            '/api/live-config'
+        }
+        is_public_snapshot = (
+            request.method == 'GET'
+            and request.path in public_api_paths
+            and request.args.get('show_all', 'false').lower() != 'true'
+        )
+        if is_public_snapshot:
+            response.headers['Cache-Control'] = 'public, max-age=30, stale-while-revalidate=120'
+        else:
+            response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+            response.headers['Pragma'] = 'no-cache'
+            response.headers['Expires'] = '0'
     
     # Prevent MIME-type sniffing
     response.headers['X-Content-Type-Options'] = 'nosniff'
@@ -478,11 +497,17 @@ def add_security_headers(response):
 
     csp = (
         "default-src 'self'; "
-        "script-src 'self' https://cdn.jsdelivr.net https://www.play-cricket.com; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.play-cricket.com; "
+        # Google Maps JS API loads from maps.googleapis.com and maps.gstatic.com
+        "script-src 'self' https://cdn.jsdelivr.net https://www.play-cricket.com "
+            "https://maps.googleapis.com https://maps.gstatic.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.play-cricket.com "
+            "https://maps.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
-        f"connect-src {' '.join(connect_sources)}; "
-        "img-src 'self' data: https://maps.googleapis.com https://*.googleapis.com https://www.play-cricket.com https://s3-eu-west-1.amazonaws.com; "
+        # Google Maps makes XHR/fetch calls (including the CSP probe gen_204) to googleapis.com
+        f"connect-src {' '.join(connect_sources)} https://maps.googleapis.com https://*.googleapis.com; "
+        "img-src 'self' data: https://maps.googleapis.com https://*.googleapis.com "
+            "https://maps.gstatic.com https://www.play-cricket.com "
+            "https://s3-eu-west-1.amazonaws.com; "
         "frame-src https://www.google.com https://maps.google.com https://www.youtube.com https://player.vimeo.com; "
         "object-src 'none';"
     )

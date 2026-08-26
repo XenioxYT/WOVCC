@@ -266,6 +266,18 @@ def update_user(admin_user, user_id):
             for field in fields_to_update:
                 if field in data:
                     setattr(user, field, data[field] or None)
+
+            # Spouse / additional card fields
+            if 'has_spouse_card' in data:
+                user.has_spouse_card = bool(data['has_spouse_card'])
+            spouse_card_fields = [
+                'spouse_card_name', 'spouse_card_email', 'spouse_card_phone',
+                'spouse_card_address_line1', 'spouse_card_address_line2',
+                'spouse_card_city', 'spouse_card_postal_code', 'spouse_card_country'
+            ]
+            for field in spouse_card_fields:
+                if field in data:
+                    setattr(user, field, data[field] or None)
             
             user.updated_at = datetime.now(timezone.utc)
             db.commit()

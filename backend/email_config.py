@@ -168,10 +168,15 @@ class EmailConfig:
         amount_paid: float,
         currency: str = 'GBP',
         has_spouse_card: bool = False,
-        membership_expiry: str = None
+        membership_expiry: str = None,
+        spouse_card_name: str = None,
+        spouse_card_email: str = None,
+        newsletter_subscribed: bool = True
     ) -> bool:
         """
         Send welcome and receipt email after successful payment.
+        Also sends a copy to the additional card holder if their email
+        differs from the primary member's email.
         
         Args:
             to_email: Recipient email
@@ -180,74 +185,103 @@ class EmailConfig:
             currency: Currency code (default: GBP)
             has_spouse_card: Whether spouse card was included
             membership_expiry: Membership expiry date string
+            spouse_card_name: Name of the additional card holder (optional)
+            spouse_card_email: Email of the additional card holder (optional)
+            newsletter_subscribed: Whether the member opted into the newsletter
             
         Returns:
-            bool: True if sent successfully
+            bool: True if primary email sent successfully
         """
-        # Format currency symbol
         currency_symbol = '£' if currency == 'GBP' else '$'
+        base_membership = 15.00
+        extra_card_price = 5.00
         
-        # Calculate line items
-        base_membership = 15.00 if currency == 'GBP' else 15.00  # First year membership
-        extra_card_price = 5.00 if currency == 'GBP' else 5.00
+        subject = "Welcome to WOVCC - Your Membership is Active!"
         
-        subject = f"Welcome to WOVCC - Your Membership is Active!"
-        
-        # Plain text version
-        body = f"""
-Dear {to_name},
+        spouse_line = ''
+        if has_spouse_card:
+            spouse_line = f'Additional Card: {currency_symbol}{extra_card_price:.2f}'
+            if spouse_card_name:
+                spouse_line += f'\n  Card Holder: {spouse_card_name}'
+                if spouse_card_email:
+                    spouse_line += f' ({spouse_card_email})'
 
-Welcome to Wickersley Old Village Cricket Club!
+        body = f"""Hi {to_name},
 
-Thank you for joining. Your payment has been processed and your membership is now active.
+Thank you for joining Wickersley Old Village Cricket Club!
+Your payment has been processed and your membership is active.
+
+Your membership card(s) will be ready to collect from the club in approximately 7 days.
 
 PAYMENT RECEIPT
-------------------
+{'─' * 40}
 Annual Membership: {currency_symbol}{base_membership:.2f}
-{'Additional Extra Card: ' + currency_symbol + f'{extra_card_price:.2f}' if has_spouse_card else ''}
-------------------
+{spouse_line}
+{'─' * 40}
 Total Paid: {currency_symbol}{amount_paid:.2f}
 {'Valid Until: ' + membership_expiry if membership_expiry else ''}
 
-WHAT'S NEXT?
-- View upcoming events: {SITE_BASE_URL}/events
-- Check match fixtures: {SITE_BASE_URL}/matches
-- Access your member area: {SITE_BASE_URL}/members
-
-If you have any questions, contact us at info@wickersleycricket.com
+Upcoming Events: {SITE_BASE_URL}/events
+Your Member Area: {SITE_BASE_URL}/members
 
 We look forward to seeing you at the club!
 
-Best regards,
 Wickersley Old Village Cricket Club
-        """
+"""
         
-        # HTML version using template
-        body_html = render_email_template(
-            'emails/welcome_receipt.html',
+        template_vars = dict(
             name=to_name,
+            to_email=to_email,
             currency_symbol=currency_symbol,
             base_membership_price=f"{base_membership:.2f}",
             extra_card_price=f"{extra_card_price:.2f}",
             amount_paid=f"{amount_paid:.2f}",
             has_spouse_card=has_spouse_card,
-            membership_expiry=membership_expiry
+            membership_expiry=membership_expiry,
+            spouse_card_name=spouse_card_name,
+            spouse_card_email=spouse_card_email,
+            newsletter_subscribed=newsletter_subscribed,
         )
-        
-        return cls.send_email(
+
+        body_html = render_email_template('emails/welcome_receipt.html', **template_vars)
+
+        primary_sent = cls.send_email(
             to_email=to_email,
             subject=subject,
             body=body,
             body_html=body_html
         )
-    
+
+        # Send a copy to the additional card holder if they have a different email
+        if (has_spouse_card and spouse_card_email
+                and spouse_card_email.strip().lower() != to_email.strip().lower()):
+            try:
+                sc_body_html = render_email_template(
+                    'emails/welcome_receipt.html',
+                    **{**template_vars, 'name': spouse_card_name, 'to_email': spouse_card_email}
+                )
+                sc_body = body.replace(f"Hi {to_name}", f"Hi {spouse_card_name}", 1)
+                cls.send_email(
+                    to_email=spouse_card_email,
+                    subject=subject,
+                    body=sc_body,
+                    body_html=sc_body_html
+                )
+                logger.info(f"Welcome receipt copy sent to additional card holder: {spouse_card_email}")
+            except Exception as e:
+                logger.warning(f"Failed to send receipt to additional card holder {spouse_card_email}: {e}")
+
+        return primary_sent
+
     @classmethod
     def send_extra_card_receipt_email(
         cls, 
         to_email: str, 
         to_name: str, 
         amount_paid: float,
-        currency: str = 'GBP'
+        currency: str = 'GBP',
+        spouse_card_name: str = None,
+        spouse_card_email: str = None
     ) -> bool:
         """
         Send receipt email after purchasing an additional extra card separately.
@@ -257,6 +291,8 @@ Wickersley Old Village Cricket Club
             to_name: Recipient name
             amount_paid: Amount paid (in major currency units, e.g., 5.00)
             currency: Currency code (default: GBP)
+            spouse_card_name: Name of the additional card holder (optional)
+            spouse_card_email: Email of the additional card holder (optional)
             
         Returns:
             bool: True if sent successfully
@@ -266,6 +302,12 @@ Wickersley Old Village Cricket Club
         
         subject = f"WOVCC - Additional Extra Card Purchase Confirmed"
         
+        card_holder_line = ''
+        if spouse_card_name:
+            card_holder_line = f'\nCard Holder: {spouse_card_name}'
+            if spouse_card_email:
+                card_holder_line += f' ({spouse_card_email})'
+
         # Plain text version
         body = f"""
 Dear {to_name},
@@ -274,7 +316,7 @@ Thank you for purchasing an additional extra card for your WOVCC membership!
 
 PAYMENT RECEIPT
 ------------------
-Additional Extra Card: {currency_symbol}{amount_paid:.2f}
+Additional Extra Card: {currency_symbol}{amount_paid:.2f}{card_holder_line}
 ------------------
 Total Paid: {currency_symbol}{amount_paid:.2f}
 
@@ -291,7 +333,9 @@ Wickersley Old Village Cricket Club
             'emails/extra_card_receipt.html',
             name=to_name,
             currency_symbol=currency_symbol,
-            amount_paid=f"{amount_paid:.2f}"
+            amount_paid=f"{amount_paid:.2f}",
+            spouse_card_name=spouse_card_name,
+            spouse_card_email=spouse_card_email
         )
         
         return cls.send_email(

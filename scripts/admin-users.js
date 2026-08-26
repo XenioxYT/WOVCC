@@ -306,6 +306,10 @@
         const memberBadge = user.is_member 
             ? '<span style="background: #d4edda; color: #155724; padding: 4px 10px; border-radius: 12px; font-size: 0.85rem; font-weight: 600;">Member</span>'
             : '<span style="background: #f8d7da; color: #721c24; padding: 4px 10px; border-radius: 12px; font-size: 0.85rem; font-weight: 600;">Non-Member</span>';
+
+        const spouseCardBadge = user.has_spouse_card
+            ? '<span style="background: #e8eaf6; color: #3949ab; padding: 4px 10px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; margin-left: 5px;" title="Has additional card">+Card</span>'
+            : '';
         
         const adminBadge = user.is_admin 
             ? '<span style="background: #1a5f5f; color: white; padding: 4px 10px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; margin-left: 5px;">Admin</span>'
@@ -348,6 +352,33 @@
         ].filter(Boolean).map(escapeHtml);
         const addressText = safeAddressParts.join(', ');
         const hasContactInfo = Boolean((user.phone && String(user.phone).trim()) || safeAddressParts.length);
+
+        // Additional card details section
+        const safeSpouseName = user.spouse_card_name ? escapeHtml(user.spouse_card_name) : '';
+        const safeSpouseEmail = user.spouse_card_email ? escapeHtml(user.spouse_card_email) : '';
+        const safeSpousePhone = user.spouse_card_phone ? escapeHtml(user.spouse_card_phone) : '';
+        const safeSpouseAddressParts = [
+            user.spouse_card_address_line1,
+            user.spouse_card_address_line2,
+            user.spouse_card_city,
+            user.spouse_card_postal_code,
+            user.spouse_card_country
+        ].filter(Boolean).map(escapeHtml);
+        const spouseAddressText = safeSpouseAddressParts.join(', ');
+        const spouseCardDetailsSection = user.has_spouse_card
+            ? `
+                <details class="contact-details" style="margin-top: 6px;">
+                    <summary style="cursor: pointer; color: #3949ab; font-weight: 600; font-size: 0.85rem;">Additional Card</summary>
+                    <div style="margin-top: 6px; color: var(--text-light); font-size: 0.85rem; line-height: 1.4; padding: 6px 8px; background: #f5f5ff; border-radius: 4px;">
+                        <div>Name: ${safeSpouseName || 'Not provided'}</div>
+                        <div>Email: ${safeSpouseEmail || 'Not provided'}</div>
+                        <div>Phone: ${safeSpousePhone || 'Not provided'}</div>
+                        <div>Address: ${spouseAddressText || 'Not provided'}</div>
+                    </div>
+                </details>
+            `
+            : '';
+
         const contactDetailsSection = hasContactInfo
             ? `
                 <details class="contact-details" style="margin-top: 6px;">
@@ -366,10 +397,11 @@
                     <div style="font-weight: 600; color: var(--text-dark); margin-bottom: 4px;">${safeName}</div>
                     <div style="font-size: 0.85rem; color: var(--text-light);">${safeTier}</div>
                     ${contactDetailsSection}
+                    ${spouseCardDetailsSection}
                 </td>
                 <td style="padding: 12px;">${safeEmail}</td>
                 <td style="padding: 12px; text-align: center;">
-                    ${memberBadge}${adminBadge}
+                    ${memberBadge}${adminBadge}${spouseCardBadge}
                     <div style="margin-top: 5px;">
                         <span style="background: ${paymentBadgeColor}; color: ${paymentBadgeText}; padding: 2px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: 600;">
                             ${paymentStatus}
@@ -490,7 +522,20 @@
         document.getElementById('user-city').value = user.city || '';
         document.getElementById('user-postal-code').value = user.postal_code || '';
         document.getElementById('user-country').value = user.country || '';
-        
+
+        // Spouse / additional card fields
+        const hasSpouseCard = Boolean(user.has_spouse_card);
+        document.getElementById('user-has-spouse-card').checked = hasSpouseCard;
+        document.getElementById('spouse-card-fields').style.display = hasSpouseCard ? 'block' : 'none';
+        document.getElementById('spouse-card-name').value = user.spouse_card_name || '';
+        document.getElementById('spouse-card-email').value = user.spouse_card_email || '';
+        document.getElementById('spouse-card-phone').value = user.spouse_card_phone || '';
+        document.getElementById('spouse-card-address-line1').value = user.spouse_card_address_line1 || '';
+        document.getElementById('spouse-card-address-line2').value = user.spouse_card_address_line2 || '';
+        document.getElementById('spouse-card-city').value = user.spouse_card_city || '';
+        document.getElementById('spouse-card-postal-code').value = user.spouse_card_postal_code || '';
+        document.getElementById('spouse-card-country').value = user.spouse_card_country || '';
+
         document.getElementById('user-modal-title').textContent = `Edit User: ${user.name}`;
         document.getElementById('user-submit-btn').textContent = 'Update User';
         
@@ -536,6 +581,19 @@
             country: (() => {
                 const countryVal = valueOrNull('user-country');
                 return countryVal ? countryVal.toUpperCase() : null;
+            })(),
+            // Spouse / additional card fields
+            has_spouse_card: document.getElementById('user-has-spouse-card').checked,
+            spouse_card_name: valueOrNull('spouse-card-name'),
+            spouse_card_email: valueOrNull('spouse-card-email'),
+            spouse_card_phone: valueOrNull('spouse-card-phone'),
+            spouse_card_address_line1: valueOrNull('spouse-card-address-line1'),
+            spouse_card_address_line2: valueOrNull('spouse-card-address-line2'),
+            spouse_card_city: valueOrNull('spouse-card-city'),
+            spouse_card_postal_code: valueOrNull('spouse-card-postal-code'),
+            spouse_card_country: (() => {
+                const val = valueOrNull('spouse-card-country');
+                return val ? val.toUpperCase() : null;
             })()
         };
         
@@ -658,6 +716,16 @@
         if (closeUserBtn) {
             e.preventDefault();
             closeUserModal();
+            return;
+        }
+
+        // Toggle additional card fields visibility
+        const toggleSpouseCard = e.target.closest('[data-admin-users-action="toggle-spouse-card"]');
+        if (toggleSpouseCard) {
+            const fields = document.getElementById('spouse-card-fields');
+            if (fields) {
+                fields.style.display = toggleSpouseCard.checked ? 'block' : 'none';
+            }
             return;
         }
     });

@@ -94,15 +94,29 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
 
 {% block extra_js %}
 <script src="/scripts/api-client.js?v={{ asset_version }}"></script>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"
+  integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+"
+  crossorigin="anonymous"></script>
 <script src="/scripts/events.js?v={{ asset_version }}"></script>
 <script src="/scripts/pages.js?v={{ asset_version }}"></script>
 {% endblock %}
 
 {% block content %}
+<!-- Minimal Hero -->
+<section class="hero page-hero">
+  <div class="hero-content">
+    <h1>Event Details</h1>
+    <p>What's happening at the club</p>
+  </div>
+</section>
+
+{% if event %}
+<!-- Non-executable JSON used only to hydrate the interest button and map. -->
+<script type="application/json" id="event-ssr-data">{{ event|tojson }}</script>
+{% endif %}
+
 <!-- Loading Skeleton -->
-<div id="event-skeleton" class="event-skeleton-container">
-  <div class="event-skeleton-banner skeleton-shimmer"></div>
+<div id="event-skeleton" class="event-skeleton-container" role="status" aria-live="polite" aria-label="Loading event" aria-hidden="{{ 'false' if not event else 'true' }}"{% if event %} style="display: none;"{% endif %}>
   <div class="container section">
     <div class="event-skeleton-content">
       <div class="skeleton-line short skeleton-shimmer"></div>
@@ -115,31 +129,37 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
 </div>
 
 <!-- Event Content -->
-<div id="event-content" class="event-detail-page">
-  <!-- Banner Image -->
-  <div id="event-banner-container" class="event-banner-container">
-    <img id="event-banner" src="" alt="Event banner" class="event-banner-image">
-  </div>
-
+<div id="event-content" class="event-detail-page{% if event %} loaded{% endif %}" data-event-id="{{ event.id if event else event_id or '' }}" data-ssr-event="{{ 'true' if event else 'false' }}"{% if not event %} style="display: none;"{% endif %}>
   <!-- Event Details -->
-  <section class="section">
+  <section class="section event-detail-section">
     <div class="container">
       <div class="event-detail-grid">
 
         <!-- Main Content -->
         <div class="event-main-content">
-          <!-- Category Badge -->
-          <div id="event-category" class="event-category-badge"></div>
+          <div class="event-main-card">
+            <!-- Banner Image -->
+            <div id="event-banner-container" class="event-banner-container{% if event and event.image_url %} has-image{% endif %}">
+              {% if event and event.image_url %}
+              <img id="event-banner" src="{{ event.image_url }}" alt="{{ event.title }}" class="event-banner-image" width="1200" height="675" fetchpriority="high">
+              {% else %}
+              <img id="event-banner" src="" alt="" class="event-banner-image" style="display: none;" width="1200" height="675">
+              {% endif %}
+            </div>
 
-          <!-- Title -->
-          <h1 id="event-title" class="event-detail-title"></h1>
+            <div class="event-main-card-body">
+              <!-- Category Badge -->
+              <div id="event-category" class="event-category-badge"{% if not event or not event.category %} style="display: none;"{% endif %}>{{ event.category if event and event.category else '' }}</div>
 
-          <!-- Short Description -->
-          <p id="event-short-description" class="event-short-desc"></p>
+              <!-- Title -->
+              <h1 id="event-title" class="event-detail-title">{{ event.title if event else '' }}</h1>
 
-          <!-- Long Description -->
-          <div id="event-long-description" class="event-long-desc markdown-content">
-            <!-- Markdown rendered content will go here -->
+              <!-- Short Description -->
+              <p id="event-short-description" class="event-short-desc">{{ event.short_description if event else '' }}</p>
+
+              <!-- Long Description -->
+              <div id="event-long-description" class="event-long-desc markdown-content" data-ssr-text="true">{% if event %}{{ event.long_description }}{% endif %}</div>
+            </div>
           </div>
         </div>
 
@@ -158,11 +178,11 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
                 </svg>
                 <div>
                   <div class="event-detail-label">Date</div>
-                  <div id="event-date-display" class="event-detail-value"></div>
+                  <div id="event-date-display" class="event-detail-value">{{ event.date_display if event else '' }}</div>
                 </div>
               </div>
 
-              <div id="event-time-container" class="event-time-wrapper">
+              <div id="event-time-container" class="event-time-wrapper"{% if not event or not event.time %} style="display: none;"{% endif %}>
                 <div class="event-detail-row">
                   <svg class="event-detail-icon" fill="currentColor" viewBox="0 0 20 20">
                     <path fill-rule="evenodd"
@@ -171,14 +191,14 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
                   </svg>
                   <div>
                     <div class="event-detail-label">Time</div>
-                    <div id="event-time" class="event-detail-value"></div>
+                    <div id="event-time" class="event-detail-value">{{ event.time if event else '' }}</div>
                   </div>
                 </div>
               </div>
             </div>
 
             <!-- Location -->
-            <div id="event-location-container" class="event-detail-item event-location-wrapper">
+            <div id="event-location-container" class="event-detail-item event-location-wrapper"{% if not event or not event.location %} style="display: none;"{% endif %}>
               <div class="event-detail-row">
                 <svg class="event-detail-icon" fill="currentColor" viewBox="0 0 20 20">
                   <path fill-rule="evenodd"
@@ -187,13 +207,13 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
                 </svg>
                 <div>
                   <div class="event-detail-label">Location</div>
-                  <div id="event-location" class="event-detail-value"></div>
+                  <div id="event-location" class="event-detail-value">{{ event.location if event else '' }}</div>
                 </div>
               </div>
 
               <!-- Google Maps Embed -->
               <div id="event-map-container" class="event-map-container">
-                <iframe id="event-map" data-maps-api-key="{{ google_maps_api_key }}" width="100%" height="200"
+                <iframe id="event-map" title="Event location map" data-maps-api-key="{{ google_maps_api_key }}" width="100%" height="200"
                   style="border:0;" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade">
                 </iframe>
               </div>
@@ -205,7 +225,7 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
                 <path
                   d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
               </svg>
-              <span id="interested-count" class="event-interested-count">0</span>
+              <span id="interested-count" class="event-interested-count">{{ event.interested_count if event else 0 }}</span>
               <span>interested</span>
             </div>
 
@@ -223,9 +243,9 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
             </button>
 
             <!-- Recurring Info -->
-            <div id="recurring-info" class="event-recurring-badge">
+            <div id="recurring-info" class="event-recurring-badge"{% if not event or not event.is_recurring %} style="display: none;"{% endif %}>
               <strong>🔄 Recurring Event</strong>
-              <div id="recurring-pattern" class="recurring-pattern-text"></div>
+              <div id="recurring-pattern" class="recurring-pattern-text">{{ event.recurrence_pattern if event and event.recurrence_pattern else '' }}</div>
             </div>
 
             <!-- Back Button -->
@@ -245,7 +265,7 @@ site_base_url }}/events/{{ event.id }}{% else %}{{ site_base_url }}/events{% end
 </div>
 
 <!-- Error Message -->
-<div id="event-error" class="event-error-container">
+<div id="event-error" class="event-error-container"{% if not event %} style="display: block; opacity: 1;"{% endif %}>
   <section class="section">
     <div class="container event-error-content">
       <svg class="event-error-icon" fill="currentColor" viewBox="0 0 20 20">

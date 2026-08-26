@@ -22,7 +22,8 @@
                 apiBase: '/api',
                 siteBase: '',
                 isDebug: false,
-                environment: 'production'
+                environment: 'production',
+                timezone: 'Europe/London'
             };
         }
     } catch (e) {
@@ -32,7 +33,8 @@
             apiBase: '/api',
             siteBase: '',
             isDebug: false,
-            environment: 'production'
+            environment: 'production',
+            timezone: 'Europe/London'
         };
     }
 })();

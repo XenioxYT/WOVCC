@@ -58,7 +58,6 @@
   // Expose DOM notification so existing admin modules can use it if needed
   window.showDomNotification = window.showDomNotification || showDomNotification;
 
-  // Admin page controller logic extracted from inline script in backend/templates/admin.html
   function waitForDependencies(callback, maxAttempts) {
     maxAttempts = typeof maxAttempts === 'number' ? maxAttempts : 50;
     var attempts = 0;
@@ -75,10 +74,45 @@
     }, 100);
   }
 
+  var adminModulesPromise = null;
+  var adminModuleSources = [
+    '/scripts/admin-dashboard.js',
+    '/scripts/admin-events.js',
+    '/scripts/admin-users.js',
+    '/scripts/admin-content.js',
+    '/scripts/admin-sponsors.js',
+    '/scripts/admin-beer-images.js',
+    '/scripts/admin-help.js'
+  ];
+
+  function loadAdminModules() {
+    if (adminModulesPromise) return adminModulesPromise;
+    adminModulesPromise = Promise.all(adminModuleSources.map(function (source) {
+      return new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = source + '?v=' + encodeURIComponent((window.APP_CONFIG && window.APP_CONFIG.assetVersion) || '');
+        script.onload = resolve;
+        script.onerror = function () { reject(new Error('Failed to load ' + source)); };
+        document.body.appendChild(script);
+      });
+    }));
+    return adminModulesPromise;
+  }
+
   function initAdminPage() {
     waitForDependencies(function () {
-      checkAdminAccess();
-      setupTabs();
+      var isAdmin = checkAdminAccess();
+      if (!isAdmin) {
+        setupTabs();
+        return;
+      }
+      loadAdminModules().then(function () {
+        setupTabs();
+        initAdminPanel();
+      }).catch(function (error) {
+        console.error('Admin modules could not be loaded:', error);
+        showDomNotification('The admin tools could not be loaded. Please refresh the page.', 'error');
+      });
     });
   }
 
@@ -142,68 +176,79 @@
       } else {
         accessDenied.style.display = 'none';
         adminContent.style.display = 'block';
-        initAdminPanel();
       }
 
       // Mark auth check as complete to show content
       document.body.classList.add('auth-checked');
+      return isAdmin;
     } catch (err) {
       console.error('Error checking admin access:', err);
     }
   }
 
   function setupTabs() {
-    // Prevent duplicate event listeners on SPA transitions
     if (tabsInitialized) return;
     tabsInitialized = true;
 
     var tabs = document.querySelectorAll('.admin-tab');
     if (!tabs || !tabs.length) return;
 
+    document.querySelectorAll('.tab-content').forEach(function (content) {
+      content.setAttribute('role', 'tabpanel');
+      content.setAttribute('aria-labelledby', content.id.replace('-tab-content', '-tab'));
+    });
+
+    function activateTab(tabName, updateUrl) {
+      var selectedTab = document.querySelector('.admin-tab[data-tab="' + CSS.escape(tabName) + '"]');
+      if (!selectedTab) {
+        tabName = 'dashboard';
+        selectedTab = document.querySelector('.admin-tab[data-tab="dashboard"]');
+      }
+
+      document.querySelectorAll('.admin-tab').forEach(function (tab) {
+        var selected = tab === selectedTab;
+        tab.classList.toggle('active', selected);
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+      });
+
+      document.querySelectorAll('.tab-content').forEach(function (content) {
+        var visible = content.id === tabName + '-tab-content';
+        content.hidden = !visible;
+        content.style.display = visible ? 'block' : 'none';
+      });
+
+      if (updateUrl && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', '/admin?tab=' + encodeURIComponent(tabName));
+      }
+
+      if (tabName === 'dashboard' && window.AdminDashboard && typeof window.AdminDashboard.init === 'function') {
+        window.AdminDashboard.init();
+      }
+      if (tabName === 'events' && window.AdminEvents && typeof window.AdminEvents.loadAdminEvents === 'function') {
+        window.AdminEvents.loadAdminEvents();
+      }
+      if (tabName === 'sponsors' && window.AdminSponsors && typeof window.AdminSponsors.loadSponsors === 'function') {
+        window.AdminSponsors.loadSponsors();
+      }
+      if (tabName === 'beer-images' && window.AdminBeerImages && typeof window.AdminBeerImages.loadBeerImages === 'function') {
+        window.AdminBeerImages.loadBeerImages();
+      }
+      if (tabName === 'content' && window.AdminContent && typeof window.AdminContent.loadContentSnippets === 'function') {
+        window.AdminContent.loadContentSnippets();
+      }
+      if (tabName === 'help' && window.AdminHelp && typeof window.AdminHelp.initChat === 'function') {
+        window.AdminHelp.initChat();
+      }
+    }
+
     tabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
-        // Active tab state
-        document.querySelectorAll('.admin-tab').forEach(function (t) {
-          t.classList.remove('active');
-        });
-        this.classList.add('active');
-
-        // Hide all tab contents
-        document.querySelectorAll('.tab-content').forEach(function (content) {
-          content.style.display = 'none';
-        });
-
-        // Show selected
-        var tabName = this.getAttribute('data-tab');
-        var tabContent = document.getElementById(tabName + '-tab-content');
-        if (tabContent) {
-          tabContent.style.display = 'block';
-        }
-
-        // Trigger events/admin modules as before
-        if (tabName === 'dashboard' && window.AdminDashboard && typeof window.AdminDashboard.init === 'function') {
-          window.AdminDashboard.init();
-        }
-        if (tabName === 'events' && window.AdminEvents && typeof window.AdminEvents.loadAdminEvents === 'function') {
-          window.AdminEvents.loadAdminEvents();
-        }
-        if (tabName === 'users' && window.AdminUsers && typeof window.AdminUsers.loadUsers === 'function') {
-          // Users script already lazy-loads on tab click; we just ensure tab content is visible
-        }
-        if (tabName === 'sponsors' && window.AdminSponsors && typeof window.AdminSponsors.loadSponsors === 'function') {
-          window.AdminSponsors.loadSponsors();
-        }
-        if (tabName === 'beer-images' && window.AdminBeerImages && typeof window.AdminBeerImages.loadBeerImages === 'function') {
-          window.AdminBeerImages.loadBeerImages();
-        }
-        if (tabName === 'content' && window.AdminContent && typeof window.AdminContent.loadContentSnippets === 'function') {
-          window.AdminContent.loadContentSnippets();
-        }
-        if (tabName === 'help' && window.AdminHelp && typeof window.AdminHelp.initChat === 'function') {
-          window.AdminHelp.initChat();
-        }
+        activateTab(this.getAttribute('data-tab'), true);
       });
     });
+
+    var requestedTab = new URLSearchParams(window.location.search).get('tab');
+    activateTab(requestedTab || 'dashboard', false);
   }
 
   async function initAdminPanel() {

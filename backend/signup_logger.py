@@ -243,6 +243,23 @@ Member Details:
         else:
             address_text = "N/A"
         
+        spouse_text = ''
+        if signup.has_spouse_card and user and user.spouse_card_name:
+            sc_addr_parts = [p for p in [
+                user.spouse_card_address_line1,
+                user.spouse_card_address_line2,
+                user.spouse_card_city,
+                user.spouse_card_postal_code,
+                user.spouse_card_country,
+            ] if p]
+            sc_addr = ', '.join(sc_addr_parts) if sc_addr_parts else 'N/A'
+            spouse_text = f"""
+   Additional Card Holder:
+     Name:    {user.spouse_card_name}
+     Email:   {user.spouse_card_email or 'N/A'}
+     Phone:   {user.spouse_card_phone or 'N/A'}
+     Address: {sc_addr}"""
+
         body_text += f"""
 {i}. {signup.name}
    Email: {signup.email}
@@ -251,7 +268,7 @@ Member Details:
    Membership: {membership_label}
    Expiry: {expiry_display or 'N/A'}
    Amount Paid: £{signup.amount_paid:.2f}
-   Additional Card: {'Yes' if signup.has_spouse_card else 'No'}
+   Additional Card: {'Yes' if signup.has_spouse_card else 'No'}{spouse_text}
    Newsletter: {'Yes' if signup.newsletter_subscribed else 'No'}
    Signup Date: {signup.signup_date.strftime('%d %B %Y at %H:%M')}
    {'─' * 60}
@@ -269,6 +286,24 @@ To view member details, log in to the admin dashboard.
     for signup in signups:
         user = users_by_id.get(signup.user_id)
         address_lines = _format_address_lines(user)
+
+        # Additional card holder details (only present when has_spouse_card=True)
+        spouse_card_data = None
+        if signup.has_spouse_card and user and user.spouse_card_name:
+            sc_addr_lines = [p for p in [
+                user.spouse_card_address_line1,
+                user.spouse_card_address_line2,
+                user.spouse_card_city,
+                user.spouse_card_postal_code,
+                user.spouse_card_country,
+            ] if p]
+            spouse_card_data = {
+                'name':         user.spouse_card_name,
+                'email':        user.spouse_card_email,
+                'phone':        user.spouse_card_phone,
+                'address_lines': sc_addr_lines,
+            }
+
         signups_data.append({
             'name': signup.name,
             'email': signup.email,
@@ -278,6 +313,7 @@ To view member details, log in to the admin dashboard.
             'membership_expiry': _format_expiry(user),
             'amount_paid': f"{signup.amount_paid:.2f}",
             'has_spouse_card': signup.has_spouse_card,
+            'spouse_card': spouse_card_data,
             'newsletter_subscribed': signup.newsletter_subscribed,
             'signup_date': signup.signup_date.strftime('%d %B %Y at %H:%M')
         })

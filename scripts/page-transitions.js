@@ -70,19 +70,9 @@ class PageTransitions {
         const style = document.createElement('style');
         style.id = 'page-transition-styles';
         style.textContent = `
-            /* Page transition wrapper */
+            /* Page content remains visible if JavaScript is slow or unavailable. */
             #page-transition-wrapper {
                 width: 100%;
-            }
-
-            /* Prevent layout shift during load */
-            body:not(.page-loaded) #page-transition-wrapper {
-                opacity: 0;
-            }
-
-            body.page-loaded #page-transition-wrapper {
-                opacity: 1;
-                transition: opacity 0.3s ease-in-out;
             }
 
             /* Content wrapper to prevent footer jumping */
@@ -335,12 +325,8 @@ class PageTransitions {
             // Fetch new page content
             const html = await this.fetchPage(path);
 
-            // Wait for fade-out transition to complete
-            await this.sleep(300);
-
-            // --- REMOVED SCROLL FROM HERE ---
-
-            // Update content
+            // Update immediately when the new document is ready. Async page
+            // sections have their own skeletons, so a global delay is harmful.
             this.updateContent(html, path);
 
             // --- MOVED SCROLL TO HERE ---
@@ -366,8 +352,6 @@ class PageTransitions {
             // Fallback to traditional navigation
             window.location.href = path;
         } finally {
-            // Remove transitioning state after a brief delay to allow new page animations
-            await this.sleep(100);
             document.body.classList.remove('page-transitioning');
             this.isTransitioning = false;
             // Reset global flag

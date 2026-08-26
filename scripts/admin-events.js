@@ -19,18 +19,34 @@
         console.log('loadAdminEvents called');
         try {
             showEventsLoading();
-            console.log('Fetching events from/events?show_all=true&filter=all');
-            const response = await window.WOVCCAuth.authenticatedFetch(`/events?show_all=true&filter=all`);
-            const data = await response.json();
-            console.log('Events data received:', data);
-            if (data.success) {
-                allEvents = data.events;
-                console.log('Rendering', allEvents.length, 'events');
-                renderAdminEventsList(allEvents);
-            } else {
-                console.error('API returned success:false', data);
-                showEventsError('Failed to load events');
-            }
+
+            // Fetch all events using server-side pagination to avoid 502 on large datasets.
+            const PER_PAGE = 100;
+            let page = 1;
+            let totalPages = 1;
+            const accumulated = [];
+
+            do {
+                console.log(`Fetching events page ${page}/${totalPages}`);
+                const response = await window.WOVCCAuth.authenticatedFetch(
+                    `/events?show_all=true&filter=all&page=${page}&per_page=${PER_PAGE}`
+                );
+                const data = await response.json();
+
+                if (!data.success) {
+                    console.error('API returned success:false', data);
+                    showEventsError('Failed to load events');
+                    return;
+                }
+
+                accumulated.push(...data.events);
+                totalPages = data.total_pages || 1;
+                page++;
+            } while (page <= totalPages);
+
+            allEvents = accumulated;
+            console.log('Rendering', allEvents.length, 'events');
+            renderAdminEventsList(allEvents);
         } catch (error) {
             console.error('Failed to load events:', error);
             showEventsError(error.message);

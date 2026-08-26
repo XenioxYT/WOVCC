@@ -76,7 +76,12 @@
       return;
     }
 
-    // Bind login form submit
+    // Clone form to remove any old listeners from SPA re-init
+    var freshForm = loginForm.cloneNode(true);
+    loginForm.parentNode.replaceChild(freshForm, loginForm);
+    loginForm = freshForm;
+    loginError = document.getElementById('login-error');
+
     loginForm.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!window.WOVCCAuth) return;
@@ -96,7 +101,6 @@
       window.WOVCCAuth.login(email, password).then(function (result) {
         if (result && result.success) {
           window.WOVCCAuth.updateNavbar();
-          // Redirect to membership page
           window.location.href = '/membership';
         } else {
           if (loginError) {
@@ -114,7 +118,7 @@
         submitBtn.disabled = false;
         submitBtn.textContent = originalText;
       });
-    }, { once: true });
+    });
   }
 
   // Initialize Login page
@@ -423,47 +427,146 @@
     purchaseSpouseCardBtn.parentNode.replaceChild(newBtn, purchaseSpouseCardBtn);
     purchaseSpouseCardBtn = newBtn;
 
+    // Modal elements
+    var modal = document.getElementById('spouse-card-modal');
+    var cancelBtn = document.getElementById('cancel-spouse-card-btn');
+    var confirmBtn = document.getElementById('confirm-spouse-card-btn');
+    var errorDiv = document.getElementById('spouse-modal-error');
+
+    // All modal spouse input IDs
+    var modalSpouseFields = [
+      'modal-spouse-name', 'modal-spouse-email', 'modal-spouse-phone',
+      'modal-spouse-address1', 'modal-spouse-address2', 'modal-spouse-city',
+      'modal-spouse-postcode', 'modal-spouse-country'
+    ];
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        if (modal) modal.style.display = 'none';
+        if (errorDiv) errorDiv.style.display = 'none';
+      });
+    }
+
+    // "Same as my details" checkbox handler for membership modal
+    var sameAsMeCheckbox = document.getElementById('modal-same-as-me');
+    if (sameAsMeCheckbox) {
+      sameAsMeCheckbox.addEventListener('change', function () {
+        var checked = sameAsMeCheckbox.checked;
+        // Get the current user profile data from WOVCCAuth
+        var user = window.WOVCCAuth ? window.WOVCCAuth.getCurrentUser() : null;
+        var map = {
+          'modal-spouse-name': user ? user.name : '',
+          'modal-spouse-email': user ? user.email : '',
+          'modal-spouse-phone': user ? user.phone : '',
+          'modal-spouse-address1': user ? user.address_line1 : '',
+          'modal-spouse-address2': user ? user.address_line2 : '',
+          'modal-spouse-city': user ? user.city : '',
+          'modal-spouse-postcode': user ? user.postal_code : '',
+          'modal-spouse-country': user ? user.country : ''
+        };
+        modalSpouseFields.forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) {
+            if (checked) {
+              el.value = map[id] || '';
+              el.disabled = true;
+              el.style.opacity = '0.6';
+            } else {
+              el.disabled = false;
+              el.style.opacity = '1';
+            }
+          }
+        });
+      });
+    }
+
     purchaseSpouseCardBtn.addEventListener('click', function () {
       if (!window.WOVCCAuth) return;
-
-      var originalText = purchaseSpouseCardBtn.textContent;
-      purchaseSpouseCardBtn.disabled = true;
-      purchaseSpouseCardBtn.textContent = 'Processing...';
 
       // Check both sessionStorage and localStorage for backward compatibility
       var token = sessionStorage.getItem('wovcc_access_token') || localStorage.getItem('wovcc_access_token');
       if (!token) {
         notify('Please log in to purchase an additional card', 'error');
-        purchaseSpouseCardBtn.disabled = false;
-        purchaseSpouseCardBtn.textContent = originalText;
         return;
       }
 
-      fetch('/api/user/purchase-spouse-card', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + token
-        },
-        credentials: 'include'
-      })
-        .then(function (res) { return res.json(); })
-        .then(function (data) {
-          if (data.success && data.checkout_url) {
-            window.location.href = data.checkout_url;
-          } else {
-            notify(data.error || 'Failed to create checkout session', 'error');
+      // Reset all modal fields
+      modalSpouseFields.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.value = ''; el.disabled = false; el.style.opacity = '1'; }
+      });
+      if (sameAsMeCheckbox) sameAsMeCheckbox.checked = false;
+      if (errorDiv) errorDiv.style.display = 'none';
+      if (modal) modal.style.display = 'flex';
+    });
+
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', function () {
+        function modalVal(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+        var details = {
+          name: modalVal('modal-spouse-name'),
+          email: modalVal('modal-spouse-email'),
+          phone: modalVal('modal-spouse-phone'),
+          address1: modalVal('modal-spouse-address1'),
+          address2: modalVal('modal-spouse-address2'),
+          city: modalVal('modal-spouse-city'),
+          postcode: modalVal('modal-spouse-postcode'),
+          country: modalVal('modal-spouse-country').toUpperCase()
+        };
+
+        function showErr(msg) { if (errorDiv) { errorDiv.querySelector('p').textContent = msg; errorDiv.style.display = 'block'; } }
+        if (!details.name) { showErr('Please enter the card holder\'s full name.'); return; }
+        if (!details.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) { showErr('Please enter a valid email address.'); return; }
+        if (!details.phone) { showErr('Please enter the card holder\'s phone number.'); return; }
+        if (!details.address1) { showErr('Please enter the card holder\'s address.'); return; }
+        if (!details.city) { showErr('Please enter the card holder\'s town/city.'); return; }
+        if (!details.postcode) { showErr('Please enter the card holder\'s postcode.'); return; }
+        if (!details.country) { showErr('Please enter the card holder\'s country code (e.g. GB).'); return; }
+
+        if (modal) modal.style.display = 'none';
+
+        var originalText = purchaseSpouseCardBtn.textContent;
+        purchaseSpouseCardBtn.disabled = true;
+        purchaseSpouseCardBtn.textContent = 'Processing...';
+
+        var token = sessionStorage.getItem('wovcc_access_token') || localStorage.getItem('wovcc_access_token');
+
+        fetch('/api/user/purchase-spouse-card', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            spouseCardName: details.name,
+            spouseCardEmail: details.email,
+            spouseCardPhone: details.phone,
+            spouseCardAddress1: details.address1,
+            spouseCardAddress2: details.address2,
+            spouseCardCity: details.city,
+            spouseCardPostcode: details.postcode,
+            spouseCardCountry: details.country
+          })
+        })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (data.success && data.checkout_url) {
+              window.location.href = data.checkout_url;
+            } else {
+              notify(data.error || 'Failed to create checkout session', 'error');
+              purchaseSpouseCardBtn.disabled = false;
+              purchaseSpouseCardBtn.textContent = originalText;
+            }
+          })
+          .catch(function (error) {
+            console.error('Spouse card purchase error:', error);
+            notify('Failed to connect to server', 'error');
             purchaseSpouseCardBtn.disabled = false;
             purchaseSpouseCardBtn.textContent = originalText;
-          }
-        })
-        .catch(function (error) {
-          console.error('Spouse card purchase error:', error);
-          notify('Failed to connect to server', 'error');
-          purchaseSpouseCardBtn.disabled = false;
-          purchaseSpouseCardBtn.textContent = originalText;
-        });
-    });
+          });
+      });
+    }
   }
 
   function setupEmailChangeForm() {
@@ -877,7 +980,12 @@
       document.body.classList.add('auth-checked');
     }
 
-    // Bind login form submit once (avoid duplicates on SPA)
+    // Clone form to remove any old listeners from SPA re-init
+    var freshLoginForm = loginForm.cloneNode(true);
+    loginForm.parentNode.replaceChild(freshLoginForm, loginForm);
+    loginForm = freshLoginForm;
+    loginError = document.getElementById('login-error');
+
     loginForm.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!window.WOVCCAuth) return;
@@ -914,7 +1022,7 @@
         submitBtn.disabled = false;
         submitBtn.textContent = originalText;
       });
-    }, { once: true });
+    });
 
     // Replace inline handleLogout() with a single bound handler
     function handleLogout() {
@@ -947,15 +1055,17 @@
       purchaseSpouseCardBtn.parentNode.replaceChild(newBtn, purchaseSpouseCardBtn);
       purchaseSpouseCardBtn = newBtn;
 
-      purchaseSpouseCardBtn.addEventListener('click', function () {
-        if (!window.WOVCCAuth) return;
+      // Modal elements (may not exist on legacy /members page, handled gracefully)
+      var modal = document.getElementById('spouse-card-modal');
+      var cancelBtn = document.getElementById('cancel-spouse-card-btn');
+      var confirmBtn = document.getElementById('confirm-spouse-card-btn');
+      var errorDiv = document.getElementById('spouse-modal-error');
 
+      function doSpouseCardPurchase(details) {
         var originalText = purchaseSpouseCardBtn.textContent;
         purchaseSpouseCardBtn.disabled = true;
         purchaseSpouseCardBtn.textContent = 'Processing...';
 
-        // Call the purchase spouse card endpoint
-        // Check both sessionStorage and localStorage for backward compatibility
         var token = sessionStorage.getItem('wovcc_access_token') || localStorage.getItem('wovcc_access_token');
         if (!token) {
           notify('Please log in to purchase an additional card', 'error');
@@ -970,12 +1080,21 @@
             'Content-Type': 'application/json',
             'Authorization': 'Bearer ' + token
           },
-          credentials: 'include'
+          credentials: 'include',
+          body: JSON.stringify({
+            spouseCardName: details.name,
+            spouseCardEmail: details.email,
+            spouseCardPhone: details.phone || '',
+            spouseCardAddress1: details.address1 || '',
+            spouseCardAddress2: details.address2 || '',
+            spouseCardCity: details.city || '',
+            spouseCardPostcode: details.postcode || '',
+            spouseCardCountry: details.country || ''
+          })
         })
           .then(function (res) { return res.json(); })
           .then(function (data) {
             if (data.success && data.checkout_url) {
-              // Redirect to Stripe checkout
               window.location.href = data.checkout_url;
             } else {
               notify(data.error || 'Failed to create checkout session', 'error');
@@ -989,6 +1108,72 @@
             purchaseSpouseCardBtn.disabled = false;
             purchaseSpouseCardBtn.textContent = originalText;
           });
+      }
+
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', function () {
+          if (modal) modal.style.display = 'none';
+          if (errorDiv) errorDiv.style.display = 'none';
+        });
+      }
+
+      if (confirmBtn) {
+        confirmBtn.addEventListener('click', function () {
+          function modalVal(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+          var details = {
+            name: modalVal('modal-spouse-name'),
+            email: modalVal('modal-spouse-email'),
+            phone: modalVal('modal-spouse-phone'),
+            address1: modalVal('modal-spouse-address1'),
+            address2: modalVal('modal-spouse-address2'),
+            city: modalVal('modal-spouse-city'),
+            postcode: modalVal('modal-spouse-postcode'),
+            country: modalVal('modal-spouse-country').toUpperCase()
+          };
+
+          function showErr(msg) { if (errorDiv) { errorDiv.querySelector('p').textContent = msg; errorDiv.style.display = 'block'; } }
+          if (!details.name) { showErr('Please enter the card holder\'s full name.'); return; }
+          if (!details.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) { showErr('Please enter a valid email address.'); return; }
+          if (!details.phone) { showErr('Please enter the card holder\'s phone number.'); return; }
+          if (!details.address1) { showErr('Please enter the card holder\'s address.'); return; }
+          if (!details.city) { showErr('Please enter the card holder\'s town/city.'); return; }
+          if (!details.postcode) { showErr('Please enter the card holder\'s postcode.'); return; }
+          if (!details.country) { showErr('Please enter the card holder\'s country code (e.g. GB).'); return; }
+
+          if (modal) modal.style.display = 'none';
+          doSpouseCardPurchase(details);
+        });
+      }
+
+      purchaseSpouseCardBtn.addEventListener('click', function () {
+        if (!window.WOVCCAuth) return;
+
+        var token = sessionStorage.getItem('wovcc_access_token') || localStorage.getItem('wovcc_access_token');
+        if (!token) {
+          notify('Please log in to purchase an additional card', 'error');
+          return;
+        }
+
+        if (modal) {
+          // Reset all modal fields
+          ['modal-spouse-name', 'modal-spouse-email', 'modal-spouse-phone',
+           'modal-spouse-address1', 'modal-spouse-address2', 'modal-spouse-city',
+           'modal-spouse-postcode', 'modal-spouse-country'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) { el.value = ''; el.disabled = false; el.style.opacity = '1'; }
+          });
+          var sameChk = document.getElementById('modal-same-as-me');
+          if (sameChk) sameChk.checked = false;
+          if (errorDiv) errorDiv.style.display = 'none';
+          modal.style.display = 'flex';
+        } else {
+          // Fallback: prompt inline if no modal present
+          var fallbackName = prompt('Please enter the additional card holder\'s full name:');
+          if (!fallbackName || !fallbackName.trim()) return;
+          var fallbackEmail = prompt('Please enter the additional card holder\'s email address:');
+          if (!fallbackEmail || !fallbackEmail.trim()) return;
+          doSpouseCardPurchase({ name: fallbackName.trim(), email: fallbackEmail.trim() });
+        }
       });
     }
 
@@ -1235,232 +1420,525 @@
 
   /**
    * JOIN PAGE CONTROLLER (/join)
-   * Extracted from inline IIFE (signup flow).
+   * Multi-step wizard signup flow.
    */
   function initJoinPage() {
-    // Scroll to top immediately when initializing join page
     window.scrollTo(0, 0);
 
     var form = document.getElementById('signup-form');
     if (!form) return;
 
+    var currentStep = 1;
+    var totalSteps = 4;
+
+    // Clone form to reset event listeners on SPA re-init
+    var freshForm = form.cloneNode(true);
+    form.parentNode.replaceChild(freshForm, form);
+    form = freshForm;
+
+    // --- Helpers ---
+    function getVal(id) {
+      var el = document.getElementById(id);
+      return el ? el.value.trim() : '';
+    }
+
+    function setFieldError(id, msg) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('field-error');
+      var existing = el.parentNode.querySelector('.field-error-msg');
+      if (existing) existing.remove();
+      if (msg) {
+        var span = document.createElement('span');
+        span.className = 'field-error-msg';
+        span.textContent = msg;
+        el.parentNode.appendChild(span);
+      }
+    }
+
+    function clearFieldError(id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('field-error');
+      var existing = el.parentNode.querySelector('.field-error-msg');
+      if (existing) existing.remove();
+    }
+
+    function clearAllErrors() {
+      var errFields = form.querySelectorAll('.field-error');
+      for (var i = 0; i < errFields.length; i++) {
+        errFields[i].classList.remove('field-error');
+      }
+      var errMsgs = form.querySelectorAll('.field-error-msg');
+      for (var j = 0; j < errMsgs.length; j++) {
+        errMsgs[j].remove();
+      }
+    }
+
+    // Clear field error on input
+    form.addEventListener('input', function (e) {
+      if (e.target && e.target.classList.contains('field-error')) {
+        clearFieldError(e.target.id);
+      }
+    });
+
+    // --- Stepper UI ---
+    var steps = form.closest('.form-card').querySelectorAll('.wizard-step');
+    var connectors = form.closest('.form-card').querySelectorAll('.step-connector');
+    var panels = form.querySelectorAll('.wizard-panel');
+
+    function updateStepper() {
+      for (var i = 0; i < steps.length; i++) {
+        var stepNum = i + 1;
+        steps[i].classList.remove('active', 'completed');
+        if (stepNum === currentStep) {
+          steps[i].classList.add('active');
+        } else if (stepNum < currentStep) {
+          steps[i].classList.add('completed');
+        }
+      }
+      for (var c = 0; c < connectors.length; c++) {
+        connectors[c].classList.toggle('active', (c + 1) < currentStep);
+      }
+    }
+
+    function showPanel(stepNum, direction) {
+      var oldPanel = form.querySelector('.wizard-panel.active');
+      var newPanel = form.querySelector('.wizard-panel[data-panel="' + stepNum + '"]');
+      if (!newPanel || oldPanel === newPanel) return;
+
+      if (oldPanel) {
+        oldPanel.classList.remove('active');
+        oldPanel.style.display = 'none';
+      }
+
+      newPanel.style.display = 'block';
+      newPanel.classList.remove('active');
+      // Force reflow
+      void newPanel.offsetHeight;
+      newPanel.classList.add('active');
+
+      // Scroll stepper into view with an offset so it doesn't sit under a fixed nav
+      var stepper = form.closest('.form-card').querySelector('.wizard-stepper');
+      if (stepper) {
+        var rect = stepper.getBoundingClientRect();
+        var offset = 20;
+        if (rect.top < offset) {
+          window.scrollBy({ top: rect.top - offset, behavior: 'smooth' });
+        }
+      }
+    }
+
+    function goToStep(stepNum, direction) {
+      if (stepNum < 1 || stepNum > totalSteps) return;
+      currentStep = stepNum;
+      updateStepper();
+      showPanel(stepNum, direction);
+      if (stepNum === totalSteps) {
+        populateReview();
+      }
+    }
+
+    // --- Validation per Step ---
+    // validateStep1 returns a Promise (async) because it checks email availability on the server
+    function validateStep1() {
+      clearAllErrors();
+      var valid = true;
+      var name = getVal('name');
+      var email = getVal('email');
+      var confirmEmail = getVal('confirmEmail');
+      var password = getVal('password');
+      var confirmPassword = getVal('confirmPassword');
+
+      if (!name) { setFieldError('name', 'Please enter your full name'); valid = false; }
+
+      var emailFormatOk = false;
+      if (!email) {
+        setFieldError('email', 'Please enter your email'); valid = false;
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setFieldError('email', 'Please enter a valid email address'); valid = false;
+      } else {
+        emailFormatOk = true;
+      }
+
+      if (!confirmEmail) {
+        setFieldError('confirmEmail', 'Please confirm your email'); valid = false;
+      } else if (email && email !== confirmEmail) {
+        setFieldError('confirmEmail', 'Email addresses do not match'); valid = false;
+      }
+
+      if (!password) {
+        setFieldError('password', 'Please create a password'); valid = false;
+      } else {
+        if (password.length < 8) { setFieldError('password', 'At least 8 characters required'); valid = false; }
+        else if (!/[A-Z]/.test(password)) { setFieldError('password', 'Must contain an uppercase letter'); valid = false; }
+        else if (!/[a-z]/.test(password)) { setFieldError('password', 'Must contain a lowercase letter'); valid = false; }
+        else if (!/[0-9]/.test(password)) { setFieldError('password', 'Must contain a number'); valid = false; }
+        else if (!/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password)) { setFieldError('password', 'Must contain a special character'); valid = false; }
+      }
+
+      if (!confirmPassword) {
+        setFieldError('confirmPassword', 'Please confirm your password'); valid = false;
+      } else if (password && password !== confirmPassword) {
+        setFieldError('confirmPassword', 'Passwords do not match'); valid = false;
+      }
+
+      // If basic validation passed and email format is good, check server
+      if (valid && emailFormatOk) {
+        return fetch('/api/auth/check-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email })
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data && data.available === false) {
+            setFieldError('email', 'An account with this email already exists');
+            return false;
+          }
+          return true;
+        })
+        .catch(function () {
+          // Network error — don't block the user, server will re-check on submit
+          return true;
+        });
+      }
+
+      // Return a resolved promise for consistency (validators are always async now)
+      return Promise.resolve(valid);
+    }
+
+    function validateStep2() {
+      clearAllErrors();
+      var valid = true;
+
+      if (!getVal('phone')) { setFieldError('phone', 'Please enter your phone number'); valid = false; }
+      if (!getVal('addressLine1')) { setFieldError('addressLine1', 'Please enter your address'); valid = false; }
+      if (!getVal('city')) { setFieldError('city', 'Please enter your town/city'); valid = false; }
+      if (!getVal('postalCode')) { setFieldError('postalCode', 'Please enter your postcode'); valid = false; }
+      if (!getVal('country')) { setFieldError('country', 'Required'); valid = false; }
+
+      return Promise.resolve(valid);
+    }
+
+    function validateStep3() {
+      clearAllErrors();
+      var spouseCheckbox = document.getElementById('spouseCard');
+      if (!spouseCheckbox || !spouseCheckbox.checked) return Promise.resolve(true);
+
+      var valid = true;
+      var sameAsAbove = document.getElementById('sameAsAbove');
+      if (sameAsAbove && sameAsAbove.checked) { toggleSameAsAbove(true); }
+
+      if (!getVal('spouseCardName')) { setFieldError('spouseCardName', 'Please enter their full name'); valid = false; }
+      var sEmail = getVal('spouseCardEmail');
+      if (!sEmail) {
+        setFieldError('spouseCardEmail', 'Please enter their email'); valid = false;
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sEmail)) {
+        setFieldError('spouseCardEmail', 'Please enter a valid email'); valid = false;
+      }
+      if (!getVal('spouseCardPhone')) { setFieldError('spouseCardPhone', 'Please enter their phone number'); valid = false; }
+      if (!getVal('spouseCardAddress1')) { setFieldError('spouseCardAddress1', 'Please enter their address'); valid = false; }
+      if (!getVal('spouseCardCity')) { setFieldError('spouseCardCity', 'Please enter their town/city'); valid = false; }
+      if (!getVal('spouseCardPostcode')) { setFieldError('spouseCardPostcode', 'Please enter their postcode'); valid = false; }
+      if (!getVal('spouseCardCountry')) { setFieldError('spouseCardCountry', 'Required'); valid = false; }
+
+      return Promise.resolve(valid);
+    }
+
+    // --- Review Population ---
+    function populateReview() {
+      var setReview = function (id, val) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = val || '—';
+      };
+
+      // Account
+      setReview('review-name', getVal('name'));
+      setReview('review-email', getVal('email'));
+      var pw = getVal('password');
+      setReview('review-password', pw ? '••••••••' : '—');
+
+      // Contact & Address
+      setReview('review-phone', getVal('phone'));
+      var addrParts = [
+        getVal('addressLine1'),
+        getVal('addressLine2'),
+        getVal('city'),
+        getVal('postalCode'),
+        getVal('country').toUpperCase()
+      ].filter(Boolean);
+      setReview('review-address', addrParts.join(', '));
+
+      // Preferences
+      var newsletter = document.getElementById('newsletter');
+      setReview('review-newsletter', newsletter && newsletter.checked ? 'Yes, keep me updated' : 'No thanks');
+
+      var spouseCheckbox = document.getElementById('spouseCard');
+      var spouseBlock = document.getElementById('review-spouse-block');
+
+      if (spouseCheckbox && spouseCheckbox.checked) {
+        setReview('review-extracard', 'Yes (+£5)');
+
+        // Show dedicated spouse card holder block with full details
+        if (spouseBlock) spouseBlock.style.display = '';
+        setReview('review-spouse-name', getVal('spouseCardName'));
+        setReview('review-spouse-email', getVal('spouseCardEmail'));
+        setReview('review-spouse-phone', getVal('spouseCardPhone'));
+
+        var spouseAddrParts = [
+          getVal('spouseCardAddress1'),
+          getVal('spouseCardAddress2'),
+          getVal('spouseCardCity'),
+          getVal('spouseCardPostcode'),
+          (getVal('spouseCardCountry') || '').toUpperCase()
+        ].filter(Boolean);
+        setReview('review-spouse-address', spouseAddrParts.join(', '));
+      } else {
+        setReview('review-extracard', 'No');
+        if (spouseBlock) spouseBlock.style.display = 'none';
+      }
+
+      updateTotalPrice();
+    }
+
+    // --- Total Price ---
     function updateTotalPrice() {
       var spouseCheckbox = document.getElementById('spouseCard');
       var totalPriceEl = document.getElementById('totalPrice');
       if (spouseCheckbox && totalPriceEl) {
-        var total = spouseCheckbox.checked ? 20 : 15;
-        totalPriceEl.textContent = '£' + total;
+        totalPriceEl.textContent = '£' + (spouseCheckbox.checked ? 20 : 15);
       }
     }
 
-    function setupSignupForm() {
-      var freshForm = form.cloneNode(true);
-      form.parentNode.replaceChild(freshForm, form);
-      form = freshForm;
+    // --- Spouse Card Toggle ---
+    var spouseFieldMap = [
+      ['name', 'spouseCardName'],
+      ['email', 'spouseCardEmail'],
+      ['phone', 'spouseCardPhone'],
+      ['addressLine1', 'spouseCardAddress1'],
+      ['addressLine2', 'spouseCardAddress2'],
+      ['city', 'spouseCardCity'],
+      ['postalCode', 'spouseCardPostcode'],
+      ['country', 'spouseCardCountry']
+    ];
 
-      // Bind spouse card checkbox change event
-      var spouseCheckbox = document.getElementById('spouseCard');
-      if (spouseCheckbox) {
-        spouseCheckbox.addEventListener('change', updateTotalPrice);
-      }
-
-      // Real-time password validation feedback
-      var passwordInput = document.getElementById('password');
-      var confirmPasswordInput = document.getElementById('confirmPassword');
-      var passwordRequirements = document.getElementById('password-requirements');
-
-      if (passwordInput && passwordRequirements) {
-        // Show requirements on focus
-        passwordInput.addEventListener('focus', function () {
-          passwordRequirements.classList.add('visible');
-        });
-
-        // Hide requirements on blur (if password is valid or empty)
-        passwordInput.addEventListener('blur', function () {
-          var password = passwordInput.value;
-          var allMet = password.length >= 8 &&
-            /[A-Z]/.test(password) &&
-            /[a-z]/.test(password) &&
-            /[0-9]/.test(password) &&
-            /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password);
-          if (allMet || password.length === 0) {
-            passwordRequirements.classList.remove('visible');
+    function toggleSameAsAbove(checked) {
+      spouseFieldMap.forEach(function (pair) {
+        var src = document.getElementById(pair[0]);
+        var dest = document.getElementById(pair[1]);
+        if (src && dest) {
+          if (checked) {
+            dest.value = src.value;
+            dest.disabled = true;
+            dest.style.opacity = '0.6';
+          } else {
+            dest.disabled = false;
+            dest.style.opacity = '1';
           }
-        });
-
-        // Also show on confirm password focus if password requirements not met
-        if (confirmPasswordInput) {
-          confirmPasswordInput.addEventListener('focus', function () {
-            var password = passwordInput.value;
-            var allMet = password.length >= 8 &&
-              /[A-Z]/.test(password) &&
-              /[a-z]/.test(password) &&
-              /[0-9]/.test(password) &&
-              /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password);
-            if (!allMet && password.length > 0) {
-              passwordRequirements.classList.add('visible');
-            }
-          });
         }
+      });
+    }
 
-        passwordInput.addEventListener('input', function () {
-          var password = passwordInput.value;
-          var reqLength = document.getElementById('req-length');
-          var reqUppercase = document.getElementById('req-uppercase');
-          var reqLowercase = document.getElementById('req-lowercase');
-          var reqNumber = document.getElementById('req-number');
-          var reqSpecial = document.getElementById('req-special');
+    var spouseCheckbox = document.getElementById('spouseCard');
+    if (spouseCheckbox) {
+      spouseCheckbox.addEventListener('change', function () {
+        updateTotalPrice();
+        var detailsSection = document.getElementById('spouse-card-details');
+        if (detailsSection) {
+          detailsSection.style.display = spouseCheckbox.checked ? 'block' : 'none';
+        }
+        if (!spouseCheckbox.checked) {
+          var sameCheckbox = document.getElementById('sameAsAbove');
+          if (sameCheckbox) { sameCheckbox.checked = false; toggleSameAsAbove(false); }
+        }
+      });
+    }
 
-          // Show requirements if typing
-          if (password.length > 0) {
-            passwordRequirements.classList.add('visible');
-          }
+    var sameAsAboveCheckbox = document.getElementById('sameAsAbove');
+    if (sameAsAboveCheckbox) {
+      sameAsAboveCheckbox.addEventListener('change', function () {
+        toggleSameAsAbove(sameAsAboveCheckbox.checked);
+      });
+    }
 
-          // Check length
-          if (password.length >= 8) {
-            reqLength.classList.add('met');
-            reqLength.textContent = '✓ 8+ chars';
-          } else {
-            reqLength.classList.remove('met');
-            reqLength.textContent = '✗ 8+ chars';
-          }
+    // --- Password Requirements ---
+    var passwordInput = document.getElementById('password');
+    var confirmPasswordInput = document.getElementById('confirmPassword');
+    var passwordRequirements = document.getElementById('password-requirements');
 
-          // Check uppercase
-          if (/[A-Z]/.test(password)) {
-            reqUppercase.classList.add('met');
-            reqUppercase.textContent = '✓ Uppercase';
-          } else {
-            reqUppercase.classList.remove('met');
-            reqUppercase.textContent = '✗ Uppercase';
-          }
+    if (passwordInput && passwordRequirements) {
+      passwordInput.addEventListener('focus', function () {
+        passwordRequirements.classList.add('visible');
+      });
 
-          // Check lowercase
-          if (/[a-z]/.test(password)) {
-            reqLowercase.classList.add('met');
-            reqLowercase.textContent = '✓ Lowercase';
-          } else {
-            reqLowercase.classList.remove('met');
-            reqLowercase.textContent = '✗ Lowercase';
-          }
+      passwordInput.addEventListener('blur', function () {
+        var pw = passwordInput.value;
+        var allMet = pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(pw);
+        if (allMet || pw.length === 0) passwordRequirements.classList.remove('visible');
+      });
 
-          // Check number
-          if (/[0-9]/.test(password)) {
-            reqNumber.classList.add('met');
-            reqNumber.textContent = '✓ Number';
-          } else {
-            reqNumber.classList.remove('met');
-            reqNumber.textContent = '✗ Number';
-          }
-
-          // Check special character
-          if (/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password)) {
-            reqSpecial.classList.add('met');
-            reqSpecial.textContent = '✓ Special (!@#$)';
-          } else {
-            reqSpecial.classList.remove('met');
-            reqSpecial.textContent = '✗ Special (!@#$)';
-          }
-
-          // Hide if all requirements met
-          var allMet = password.length >= 8 &&
-            /[A-Z]/.test(password) &&
-            /[a-z]/.test(password) &&
-            /[0-9]/.test(password) &&
-            /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password);
-          if (allMet) {
-            setTimeout(function () {
-              passwordRequirements.classList.remove('visible');
-            }, 500);
-          }
+      if (confirmPasswordInput) {
+        confirmPasswordInput.addEventListener('focus', function () {
+          var pw = passwordInput.value;
+          var allMet = pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(pw);
+          if (!allMet && pw.length > 0) passwordRequirements.classList.add('visible');
         });
       }
 
-      form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        if (!window.WOVCCAuth) return;
+      passwordInput.addEventListener('input', function () {
+        var pw = passwordInput.value;
+        var reqLength = document.getElementById('req-length');
+        var reqUppercase = document.getElementById('req-uppercase');
+        var reqNumber = document.getElementById('req-number');
+        var reqSpecial = document.getElementById('req-special');
 
-        var name = document.getElementById('name').value;
-        var email = document.getElementById('email').value;
-        var confirmEmail = document.getElementById('confirmEmail').value;
-        var password = document.getElementById('password').value;
-        var confirmPassword = document.getElementById('confirmPassword').value;
-        var newsletter = document.getElementById('newsletter').checked;
-        var includeSpouseCard = spouseCheckbox ? spouseCheckbox.checked : false;
+        if (pw.length > 0) passwordRequirements.classList.add('visible');
 
-        // Validate email match
-        if (email !== confirmEmail) {
-          notify('Email addresses do not match', 'error');
-          return;
+        function updateReq(el, met, yesText, noText) {
+          if (!el) return;
+          if (met) { el.classList.add('met'); el.textContent = '✓ ' + yesText; }
+          else { el.classList.remove('met'); el.textContent = '✗ ' + noText; }
         }
 
-        // Validate password match
-        if (password !== confirmPassword) {
-          notify('Passwords do not match', 'error');
-          return;
-        }
+        updateReq(reqLength, pw.length >= 8, '8+ chars', '8+ chars');
+        updateReq(reqUppercase, /[A-Z]/.test(pw), 'Uppercase', 'Uppercase');
+        updateReq(reqNumber, /[0-9]/.test(pw), 'Number', 'Number');
+        updateReq(reqSpecial, /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(pw), 'Special', 'Special');
 
-        // Validate password strength
-        if (password.length < 8) {
-          notify('Password must be at least 8 characters long', 'error');
-          return;
+        var allMet = pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw) && /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(pw);
+        if (allMet) {
+          setTimeout(function () { passwordRequirements.classList.remove('visible'); }, 500);
         }
-        if (!/[A-Z]/.test(password)) {
-          notify('Password must contain at least one uppercase letter', 'error');
-          return;
-        }
-        if (!/[a-z]/.test(password)) {
-          notify('Password must contain at least one lowercase letter', 'error');
-          return;
-        }
-        if (!/[0-9]/.test(password)) {
-          notify('Password must contain at least one number', 'error');
-          return;
-        }
-        if (!/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password)) {
-          notify('Password must contain at least one special character (!@#$%^&*)', 'error');
+      });
+    }
+
+    // --- Navigation Button Handlers ---
+    var nextBtns = form.querySelectorAll('.wizard-next-btn');
+    for (var n = 0; n < nextBtns.length; n++) {
+      nextBtns[n].addEventListener('click', function (e) {
+        var btn = e.currentTarget;
+        var nextStep = parseInt(btn.getAttribute('data-next'), 10);
+        var validators = { 2: validateStep1, 3: validateStep2, 4: validateStep3 };
+        var validator = validators[nextStep];
+
+        if (!validator) {
+          goToStep(nextStep, 'forward');
           return;
         }
 
-        var submitBtn = form.querySelector('button[type="submit"]');
-        var originalText = submitBtn ? submitBtn.textContent : '';
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = 'Processing...';
-        }
+        // All validators return Promises
+        var originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Checking...';
 
-        window.WOVCCAuth.signup(name, email, password, newsletter, includeSpouseCard).then(function (result) {
-          if (result && result.success && result.checkout_url) {
-            window.location.href = result.checkout_url;
-          } else {
-            notify((result && result.message) || 'Failed to start registration. Please try again.', 'error');
-            if (submitBtn) {
-              submitBtn.disabled = false;
-              submitBtn.textContent = originalText;
-            }
+        validator().then(function (valid) {
+          btn.disabled = false;
+          btn.textContent = originalText;
+          if (!valid) {
+            notify('Please fix the highlighted fields', 'error');
+            return;
           }
+          goToStep(nextStep, 'forward');
         }).catch(function () {
-          notify('Failed to connect to server. Please try again.', 'error');
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = originalText;
-          }
+          btn.disabled = false;
+          btn.textContent = originalText;
         });
       });
     }
 
-    function initJoin() {
-      // Note: Removed success=true redirect - Stripe now redirects directly to /join/activate?token=...
-      var urlParams = new URLSearchParams(window.location.search);
-
-      if (urlParams.get('canceled') === 'true') {
-        notify('Payment was canceled. Please try again if you\'d like to join.', 'warning');
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-
-      setupSignupForm();
+    var backBtns = form.querySelectorAll('.wizard-back-btn');
+    for (var b = 0; b < backBtns.length; b++) {
+      backBtns[b].addEventListener('click', function (e) {
+        var prevStep = parseInt(e.currentTarget.getAttribute('data-back'), 10);
+        clearAllErrors();
+        goToStep(prevStep, 'backward');
+      });
     }
 
-    initJoin();
+    // Edit buttons in review step
+    var editBtns = form.querySelectorAll('.review-edit-btn');
+    for (var eb = 0; eb < editBtns.length; eb++) {
+      editBtns[eb].addEventListener('click', function (e) {
+        var targetStep = parseInt(e.currentTarget.getAttribute('data-edit-step'), 10);
+        clearAllErrors();
+        goToStep(targetStep, 'backward');
+      });
+    }
+
+    // --- Form Submit (Final Step) ---
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!window.WOVCCAuth) return;
+
+      var name = getVal('name');
+      var email = getVal('email');
+      var password = getVal('password');
+      var newsletter = document.getElementById('newsletter').checked;
+
+      var contactDetails = {
+        phone: getVal('phone'),
+        address1: getVal('addressLine1'),
+        address2: getVal('addressLine2'),
+        city: getVal('city'),
+        postcode: getVal('postalCode'),
+        country: getVal('country').toUpperCase()
+      };
+
+      var spouseCheckbox = document.getElementById('spouseCard');
+      var includeSpouseCard = spouseCheckbox ? spouseCheckbox.checked : false;
+      var spouseCardDetails = {};
+      if (includeSpouseCard) {
+        var sameAsAbove = document.getElementById('sameAsAbove');
+        if (sameAsAbove && sameAsAbove.checked) { toggleSameAsAbove(true); }
+        spouseCardDetails = {
+          name: getVal('spouseCardName') || (sameAsAbove && sameAsAbove.checked ? name : ''),
+          email: getVal('spouseCardEmail') || (sameAsAbove && sameAsAbove.checked ? email : ''),
+          phone: getVal('spouseCardPhone') || (sameAsAbove && sameAsAbove.checked ? contactDetails.phone : ''),
+          address1: getVal('spouseCardAddress1') || (sameAsAbove && sameAsAbove.checked ? contactDetails.address1 : ''),
+          address2: getVal('spouseCardAddress2') || (sameAsAbove && sameAsAbove.checked ? contactDetails.address2 : ''),
+          city: getVal('spouseCardCity') || (sameAsAbove && sameAsAbove.checked ? contactDetails.city : ''),
+          postcode: getVal('spouseCardPostcode') || (sameAsAbove && sameAsAbove.checked ? contactDetails.postcode : ''),
+          country: (getVal('spouseCardCountry') || (sameAsAbove && sameAsAbove.checked ? contactDetails.country : '')).toUpperCase()
+        };
+      }
+
+      var submitBtn = form.querySelector('button[type="submit"]');
+      var originalText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Processing...';
+      }
+
+      window.WOVCCAuth.signup(name, email, password, newsletter, contactDetails, includeSpouseCard, spouseCardDetails).then(function (result) {
+        if (result && result.success && result.checkout_url) {
+          window.location.href = result.checkout_url;
+        } else {
+          notify((result && result.message) || 'Failed to start registration. Please try again.', 'error');
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalText;
+          }
+        }
+      }).catch(function () {
+        notify('Failed to connect to server. Please try again.', 'error');
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
+      });
+    });
+
+    // --- Init ---
+    var urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('canceled') === 'true') {
+      notify('Payment was canceled. Please try again if you\'d like to join.', 'warning');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    // Ensure first panel is visible
+    updateStepper();
+    showPanel(1, 'forward');
   }
   onPage('/join', initJoinPage);
 

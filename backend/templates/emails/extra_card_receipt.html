@@ -38,6 +38,15 @@
                                 <td class="dark-text" align="right" style="color: #1a1a1a; font-weight: 600; font-size: 15px;">{{ currency_symbol }}{{ amount_paid }}</td>
                             </tr>
                         </table>
+                        {% if spouse_card_name %}
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 6px;">
+                            <tr>
+                                <td style="color: #6c757d; font-size: 13px; padding-left: 8px;">
+                                    Card Holder: <strong style="color: #495057;">{{ spouse_card_name }}</strong>{% if spouse_card_email %} ({{ spouse_card_email }}){% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                        {% endif %}
                     </td>
                 </tr>
             </table>

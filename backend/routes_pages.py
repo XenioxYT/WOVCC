@@ -30,7 +30,7 @@ pages_bp = Blueprint('pages', __name__)
 def index():
     """Home page with upcoming events for dynamic content"""
     from database import get_db, Event
-    from datetime import datetime, timedelta
+    from time_utils import local_day_bounds
     
     upcoming_events = []
     today_events = []
@@ -38,26 +38,23 @@ def index():
     try:
         db = next(get_db())
         try:
-            now = datetime.utcnow()
-            # Start of today (midnight UTC)
-            today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-            # End of today
-            today_end = today_start + timedelta(days=1)
-            
-            # Get events happening today (ongoing events)
+            today_start, today_end = local_day_bounds()
+
+            # Event.date represents the club-local calendar date. Keep all
+            # events dated today in the Today section, then show future days
+            # separately so the homepage never duplicates an event.
             today = db.query(Event).filter(
                 Event.is_published == True,
                 Event.date >= today_start,
                 Event.date < today_end
-            ).order_by(Event.date.asc()).all()
-            today_events = [e.to_dict() for e in today]
-            
-            # Get next 3 upcoming events (from now, not including past portion of today)
+            ).order_by(Event.date.asc()).limit(3).all()
+            today_events = [e.to_dict(summary=True) for e in today]
+
             upcoming = db.query(Event).filter(
                 Event.is_published == True,
-                Event.date >= now
+                Event.date >= today_end
             ).order_by(Event.date.asc()).limit(3).all()
-            upcoming_events = [e.to_dict() for e in upcoming]
+            upcoming_events = [e.to_dict(summary=True) for e in upcoming]
             
         finally:
             db.close()
@@ -147,47 +144,60 @@ def admin():
 
 @pages_bp.route('/events')
 def events():
-    """Events page - shows all published events with server-side rendered data for SEO"""
+    """Events page - SSR provides a small dataset for SEO schema.org only.
+    The full paginated event list is loaded client-side via the /api/events endpoint.
+    """
     from database import get_db, Event
-    from datetime import datetime
-    
+    from time_utils import local_day_bounds
+
     upcoming_events = []
     past_events = []
-    
+    upcoming_count = 0
+    past_count = 0
+
+    # SEO_LIMIT: Only embed this many events in the HTML for schema.org markup.
+    # Keeping this small prevents the page from growing to hundreds of KB and
+    # crashing nginx workers when proxy buffer limits are exceeded.
+    SEO_LIMIT = 5
+
     try:
         db = next(get_db())
         try:
-            now = datetime.utcnow()
-            
-            # Get upcoming events (sorted by date ascending - nearest first)
-            upcoming = db.query(Event).filter(
+            today_start, _today_end = local_day_bounds()
+
+            # Use calendar-day boundaries rather than the current instant.
+            # Events dated today belong in the upcoming dataset all day.
+            upcoming_query = db.query(Event).filter(
                 Event.is_published == True,
-                Event.date >= now
-            ).order_by(Event.date.asc()).all()
-            upcoming_events = [e.to_dict() for e in upcoming]
-            
-            # Get past events (sorted by date descending - most recent first)
-            past = db.query(Event).filter(
+                Event.date >= today_start
+            )
+            upcoming_count = upcoming_query.count()
+            upcoming = upcoming_query.order_by(Event.date.asc()).limit(SEO_LIMIT).all()
+            upcoming_events = [e.to_dict(summary=True) for e in upcoming]
+
+            past_query = db.query(Event).filter(
                 Event.is_published == True,
-                Event.date < now
-            ).order_by(Event.date.desc()).all()
-            past_events = [e.to_dict() for e in past]
-            
+                Event.date < today_start
+            )
+            past_count = past_query.count()
+            past = past_query.order_by(Event.date.desc()).limit(SEO_LIMIT).all()
+            past_events = [e.to_dict(summary=True) for e in past]
+
         finally:
             db.close()
     except Exception as e:
         logger.error(f"Error fetching events for SEO: {e}")
-    
-    # Combine for schema.org (all events)
+
+    # Combine for schema.org (limited set)
     all_events = upcoming_events + past_events
-    
+
     return render_template(
-        'events.html', 
+        'events.html',
         upcoming_events=upcoming_events,
         past_events=past_events,
         all_events=all_events,
-        upcoming_count=len(upcoming_events),
-        past_count=len(past_events)
+        upcoming_count=upcoming_count,
+        past_count=past_count
     )
 
 
@@ -263,24 +273,13 @@ def event_detail(event_slug):
 
 
 def _render_event_detail(event, event_id, google_maps_api_key=''):
-    """Helper function to render event detail page with SEO data."""
-    event_data = {
-        'id': event.id,
-        'slug': event.slug,
-        'title': event.title,
-        'short_description': event.short_description,
-        'long_description': event.long_description,
-        'date': event.date.isoformat() if event.date else None,
-        'date_display': event.date.strftime('%A, %d %B %Y') if event.date else None,
-        'time': event.time,
-        'location': event.location,
-        'category': event.category,
-        'image_url': event.image_url,
-    }
-    
+    """Render event content server-side, then let JavaScript hydrate interactions."""
+    event_data = event.to_dict()
+    event_data['user_interested'] = False
+
     if not google_maps_api_key:
         google_maps_api_key = os.environ.get('GOOGLE_MAPS_API_KEY', '')
-    
+
     return render_template(
         'event-detail.html',
         event_id=event_id,

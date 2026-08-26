@@ -9,14 +9,17 @@ a 'scraped_data.json' file, or run in daemon mode for continuous updates.
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime, timedelta
+import hashlib
 import json
 import os
+import re
 import sys
 import time
 import logging
 import argparse
 from typing import List, Dict, Optional, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import urljoin
 
 # Add backend directory to path for imports when run as standalone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -57,11 +60,64 @@ class PlayCricketScraper:
         self.last_cache_hit: bool = False
         self.last_cache_hit_key: Optional[str] = None
 
+    @staticmethod
+    def _is_browser_challenge(response: requests.Response) -> bool:
+        """Return whether Play-Cricket returned its JavaScript browser challenge."""
+        return (
+            response.status_code == 200
+            and 'Checking your browser before accessing' in response.text
+            and 'js-challenge-form' in response.text
+        )
+
+    def _solve_browser_challenge(self, response: requests.Response) -> requests.Response:
+        """Solve Play-Cricket's small SHA-1 proof-of-work challenge."""
+        soup = BeautifulSoup(response.text, 'html.parser')
+        form = soup.find('form', id='js-challenge-form')
+        x_match = re.search(r"var\s+x\s*=\s*(\d+)\s*;", response.text)
+        y_match = re.search(r"var\s+y\s*=\s*[\"']([0-9a-f]{40})[\"']", response.text, re.IGNORECASE)
+
+        if not form or not x_match or not y_match:
+            raise RuntimeError('Play-Cricket browser challenge format is not recognised')
+
+        hint_input = form.find('input', attrs={'name': 'hint'})
+        if not hint_input or not hint_input.get('value'):
+            raise RuntimeError('Play-Cricket browser challenge is missing its hint')
+
+        start = int(x_match.group(1))
+        target = y_match.group(1).lower()
+        answer = next(
+            (
+                offset
+                for offset in range(100)
+                if hashlib.sha1(str(start + offset).encode('ascii')).hexdigest() == target
+            ),
+            None,
+        )
+        if answer is None:
+            raise RuntimeError('Could not solve Play-Cricket browser challenge')
+
+        action = urljoin(response.url, form.get('action') or response.url)
+        logger.info('Solved Play-Cricket browser challenge for %s', response.url)
+        return self.session.get(
+            action,
+            params={'hint': hint_input['value'], 'answer': str(answer)},
+            timeout=self.request_timeout_seconds,
+        )
+
     def _request_get(self, url: str) -> requests.Response:
-        """Centralized GET that honors delay and timeout"""
+        """Centralized GET that honors delay, timeout and Play-Cricket challenges."""
         if self.request_delay_seconds and self.request_delay_seconds > 0:
             time.sleep(self.request_delay_seconds)
-        return self.session.get(url, timeout=self.request_timeout_seconds)
+
+        response = self.session.get(url, timeout=self.request_timeout_seconds)
+        for _ in range(2):
+            if not self._is_browser_challenge(response):
+                return response
+            response = self._solve_browser_challenge(response)
+
+        if self._is_browser_challenge(response):
+            raise RuntimeError(f'Play-Cricket browser challenge was not completed for {url}')
+        return response
     
     def _get_cache_path(self, key: str) -> str:
         """Get cache file path for a given key"""

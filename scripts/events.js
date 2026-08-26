@@ -34,36 +34,55 @@
   let listenersInitialized = false;
   let listingPageInitialized = false;
 
-  // Pagination settings
-  const EVENTS_PER_PAGE = 6;
-  let upcomingEventsShown = EVENTS_PER_PAGE;
-  let pastEventsShown = EVENTS_PER_PAGE;
+  // Server-side pagination state
+  const EVENTS_PER_PAGE = 30; // items fetched per server request
+  let upcomingPage = 1;
+  let upcomingTotalPages = 1;
+  let pastPage = 1;
+  let pastTotalPages = 1;
+  let upcomingTotal = 0;
+  let pastTotal = 0;
+  // Loading guards to prevent duplicate requests
+  let upcomingLoading = false;
+  let pastLoading = false;
+  let listingAbortController = null;
+  let listingLoadId = 0;
 
-  // Helper to check if a date is today
+  function getDateKey(dateString) {
+    const match = String(dateString || '').match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : '';
+  }
+
+  function getTodayKey() {
+    const timezone = (window.APP_CONFIG && window.APP_CONFIG.timezone) || 'Europe/London';
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
+
+  function formatCalendarDate(dateString, options = {}) {
+    const key = getDateKey(dateString);
+    if (!key) return '';
+    const [year, month, day] = key.split('-').map(Number);
+    // Construct from calendar components so a visitor outside the UK cannot
+    // shift a club event to the previous or next day.
+    return new Date(year, month - 1, day).toLocaleDateString('en-GB', options);
+  }
+
+  // Event dates are calendar dates in Europe/London, not browser-local instants.
   function isToday(dateString) {
-    const eventDate = new Date(dateString);
-    const today = new Date();
-    return eventDate.getFullYear() === today.getFullYear() &&
-      eventDate.getMonth() === today.getMonth() &&
-      eventDate.getDate() === today.getDate();
+    return getDateKey(dateString) === getTodayKey();
   }
 
-  // Helper to check if a date is in the future (after today)
   function isFuture(dateString) {
-    const eventDate = new Date(dateString);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    eventDate.setHours(0, 0, 0, 0);
-    return eventDate > today;
+    return getDateKey(dateString) > getTodayKey();
   }
 
-  // Helper to check if a date is in the past (before today)
   function isPast(dateString) {
-    const eventDate = new Date(dateString);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    eventDate.setHours(0, 0, 0, 0);
-    return eventDate < today;
+    return getDateKey(dateString) < getTodayKey();
   }
 
   // Unified initialization for the listing page.
@@ -92,66 +111,98 @@
   async function initEventsPage() {
     if (!isListingPage()) return;
 
-    // Load all events
+    // Load first page of events
     await loadAllEvents();
 
     // Setup event listeners
     setupEventListeners();
   }
 
+  // Reset all pagination state (called on fresh load / search change)
+  function resetPaginationState() {
+    todayEvents = [];
+    upcomingEvents = [];
+    pastEvents = [];
+    upcomingPage = 1;
+    upcomingTotalPages = 1;
+    pastPage = 1;
+    pastTotalPages = 1;
+    upcomingTotal = 0;
+    pastTotal = 0;
+  }
+
   async function loadAllEvents() {
+    const loadId = ++listingLoadId;
+    if (listingAbortController) {
+      listingAbortController.abort();
+    }
+    listingAbortController = new AbortController();
+    const { signal } = listingAbortController;
+
     try {
-      // Show skeleton loader (it's visible by default in the HTML)
       const skeletonSection = document.getElementById('events-skeleton-section');
-      if (skeletonSection) skeletonSection.style.display = 'block';
-
-      // Hide content sections while loading
+      const errorSection = document.getElementById('events-error');
+      if (skeletonSection) {
+        skeletonSection.hidden = false;
+        skeletonSection.style.display = 'block';
+        skeletonSection.style.opacity = '1';
+      }
+      if (errorSection) errorSection.hidden = true;
       hideAllSections();
+      resetPaginationState();
 
-      // Fetch ALL events in one call, then categorize client-side
-      const response = await fetch(`${API_BASE}/events?filter=all&search=${encodeURIComponent(searchTerm)}`);
-      const data = await response.json();
-
-      if (data.success && data.events) {
-        // Categorize events into Today, Upcoming, and Past
-        todayEvents = [];
-        upcomingEvents = [];
-        pastEvents = [];
-
-        data.events.forEach(event => {
-          if (isToday(event.date)) {
-            todayEvents.push(event);
-          } else if (isFuture(event.date)) {
-            upcomingEvents.push(event);
-          } else if (isPast(event.date)) {
-            pastEvents.push(event);
-          }
-        });
-
-        // Sort: today events by time, upcoming by date ascending, past by date descending
-        todayEvents.sort((a, b) => {
-          const timeA = a.time || '00:00';
-          const timeB = b.time || '00:00';
-          return timeA.localeCompare(timeB);
-        });
-        upcomingEvents.sort((a, b) => new Date(a.date) - new Date(b.date));
-        pastEvents.sort((a, b) => new Date(b.date) - new Date(a.date));
-      } else {
-        todayEvents = [];
-        upcomingEvents = [];
-        pastEvents = [];
+      const query = `search=${encodeURIComponent(searchTerm)}&summary=true`;
+      // Today is included in the upcoming response. There is no need for a
+      // separate request, and both independent datasets can load in parallel.
+      const [upcomingResp, pastResp] = await Promise.all([
+        fetch(`${API_BASE}/events?filter=upcoming&page=1&per_page=${EVENTS_PER_PAGE}&${query}`, { signal }),
+        fetch(`${API_BASE}/events?filter=past&page=1&per_page=${EVENTS_PER_PAGE}&${query}`, { signal })
+      ]);
+      if (!upcomingResp.ok || !pastResp.ok) {
+        throw new Error(`Events request failed (${upcomingResp.status}/${pastResp.status})`);
+      }
+      const [upcomingData, pastData] = await Promise.all([
+        upcomingResp.json(),
+        pastResp.json()
+      ]);
+      if (loadId !== listingLoadId) return;
+      if (!upcomingData.success || !pastData.success) {
+        throw new Error('Events API returned an unsuccessful response');
       }
 
-      // Small delay for smoother transition
-      await new Promise(resolve => setTimeout(resolve, 300));
+      todayEvents = (upcomingData.events || []).filter(event => isToday(event.date));
+      upcomingEvents = (upcomingData.events || []).filter(event => isFuture(event.date));
+      pastEvents = (pastData.events || []).filter(event => isPast(event.date));
 
-      // Render all sections
+      upcomingPage = upcomingData.page || 1;
+      upcomingTotalPages = upcomingData.total_pages || 1;
+      upcomingTotal = Math.max(0,
+        Number(upcomingData.total || 0) - Number(upcomingData.today_count || todayEvents.length)
+      );
+      pastPage = pastData.page || 1;
+      pastTotalPages = pastData.total_pages || 1;
+      pastTotal = Number(pastData.total || pastEvents.length);
+
+      todayEvents.sort((a, b) => String(a.time || '00:00').localeCompare(String(b.time || '00:00')));
+      upcomingEvents.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
       renderAllEvents();
-
     } catch (error) {
+      if (error.name === 'AbortError') return;
       console.error('Failed to load events:', error);
-      hideSkeletonShowContent();
+      showEventsError();
     }
+  }
+
+  function showEventsError() {
+    const skeletonSection = document.getElementById('events-skeleton-section');
+    const errorSection = document.getElementById('events-error');
+    if (skeletonSection) {
+      skeletonSection.hidden = true;
+      skeletonSection.style.display = 'none';
+    }
+    hideAllSections();
+    if (errorSection) errorSection.hidden = false;
   }
 
   function hideAllSections() {
@@ -177,11 +228,8 @@
   function hideSkeletonShowContent() {
     const skeletonSection = document.getElementById('events-skeleton-section');
     if (skeletonSection) {
-      skeletonSection.style.opacity = '0';
-      skeletonSection.style.transition = 'opacity 0.3s ease-out';
-      setTimeout(() => {
-        skeletonSection.style.display = 'none';
-      }, 300);
+      skeletonSection.hidden = true;
+      skeletonSection.style.display = 'none';
     }
   }
 
@@ -229,16 +277,13 @@
 
     if (upcomingContainer) {
       if (upcomingEvents.length > 0) {
-        // Reset shown count on fresh render (e.g., after search)
-        upcomingEventsShown = EVENTS_PER_PAGE;
-        const eventsToShow = upcomingEvents.slice(0, upcomingEventsShown);
-        upcomingContainer.innerHTML = eventsToShow.map(event => createEventCard(event, false)).join('');
+        upcomingContainer.innerHTML = upcomingEvents.map(event => createEventCard(event, false)).join('');
         upcomingContainer.style.display = 'grid';
         if (noUpcomingMessage) noUpcomingMessage.style.display = 'none';
         attachImageFallbacks(upcomingContainer);
 
-        // Update "Show More" button visibility
-        updateShowMoreButton('upcoming', upcomingEvents.length, upcomingEventsShown);
+        // Update "Show More" button visibility based on server total
+        updateShowMoreButton('upcoming', upcomingTotal, upcomingEvents.length);
       } else {
         upcomingContainer.innerHTML = '';
         upcomingContainer.style.display = 'none';
@@ -247,14 +292,14 @@
       }
 
       if (upcomingCountText) {
-        upcomingCountText.textContent = upcomingEvents.length > 0
-          ? `${upcomingEvents.length} event${upcomingEvents.length !== 1 ? 's' : ''} coming up`
+        upcomingCountText.textContent = upcomingTotal > 0
+          ? `${upcomingTotal} event${upcomingTotal !== 1 ? 's' : ''} coming up`
           : 'No upcoming events scheduled';
       }
     }
 
     // Show separator if we have both upcoming and past events
-    if (separator && (upcomingEvents.length > 0 || todayEvents.length > 0) && pastEvents.length > 0) {
+    if (separator && (upcomingEvents.length > 0 || todayEvents.length > 0) && pastTotal > 0) {
       separator.style.display = 'block';
     }
 
@@ -263,16 +308,13 @@
 
     if (pastContainer) {
       if (pastEvents.length > 0) {
-        // Reset shown count on fresh render (e.g., after search)
-        pastEventsShown = EVENTS_PER_PAGE;
-        const eventsToShow = pastEvents.slice(0, pastEventsShown);
-        pastContainer.innerHTML = eventsToShow.map(event => createEventCard(event, true)).join('');
+        pastContainer.innerHTML = pastEvents.map(event => createEventCard(event, true)).join('');
         pastContainer.style.display = 'grid';
         if (noPastMessage) noPastMessage.style.display = 'none';
         attachImageFallbacks(pastContainer);
 
-        // Update "Show More" button visibility
-        updateShowMoreButton('past', pastEvents.length, pastEventsShown);
+        // Update "Show More" button visibility based on server total
+        updateShowMoreButton('past', pastTotal, pastEvents.length);
       } else {
         pastContainer.innerHTML = '';
         pastContainer.style.display = 'none';
@@ -281,8 +323,8 @@
       }
 
       if (pastCountText) {
-        pastCountText.textContent = pastEvents.length > 0
-          ? `${pastEvents.length} past event${pastEvents.length !== 1 ? 's' : ''}`
+        pastCountText.textContent = pastTotal > 0
+          ? `${pastTotal} past event${pastTotal !== 1 ? 's' : ''}`
           : 'No past events';
       }
     }
@@ -317,32 +359,70 @@
     }
   }
 
-  function showMoreEvents(section) {
-    const isPast = section === 'past';
-    const events = isPast ? pastEvents : upcomingEvents;
-    const currentlyShown = isPast ? pastEventsShown : upcomingEventsShown;
-    const containerId = isPast ? 'past-events-container' : 'upcoming-events-container';
-    const container = document.getElementById(containerId);
+  async function showMoreEvents(section) {
+    const isPastSection = section === 'past';
 
-    if (!container) return;
+    // Guard against duplicate requests
+    if (isPastSection && pastLoading) return;
+    if (!isPastSection && upcomingLoading) return;
 
-    // Calculate the new events to show
-    const newEventsStart = currentlyShown;
-    const newEventsEnd = Math.min(currentlyShown + EVENTS_PER_PAGE, events.length);
-    const newEvents = events.slice(newEventsStart, newEventsEnd);
+    const currentPage = isPastSection ? pastPage : upcomingPage;
+    const totalPages = isPastSection ? pastTotalPages : upcomingTotalPages;
 
-    // Update the shown count
-    if (isPast) {
-      pastEventsShown = newEventsEnd;
-    } else {
-      upcomingEventsShown = newEventsEnd;
+    // Nothing more to fetch
+    if (currentPage >= totalPages) {
+      updateShowMoreButton(section,
+        isPastSection ? pastTotal : upcomingTotal,
+        isPastSection ? pastEvents.length : upcomingEvents.length
+      );
+      return;
     }
 
-    // Append new event cards with animation
-    appendEventCards(container, newEvents, isPast);
+    const nextPage = currentPage + 1;
+    const containerId = isPastSection ? 'past-events-container' : 'upcoming-events-container';
+    const container = document.getElementById(containerId);
+    if (!container) return;
 
-    // Update button visibility
-    updateShowMoreButton(section, events.length, isPast ? pastEventsShown : upcomingEventsShown);
+    if (isPastSection) pastLoading = true; else upcomingLoading = true;
+
+    try {
+      const filterParam = isPastSection ? 'past' : 'upcoming';
+      const resp = await fetch(
+        `${API_BASE}/events?filter=${filterParam}&page=${nextPage}&per_page=${EVENTS_PER_PAGE}&summary=true&search=${encodeURIComponent(searchTerm)}`
+      );
+      const data = await resp.json();
+
+      if (!resp.ok || !data.success) {
+        throw new Error(data.error || 'Failed to load more events');
+      }
+
+      const newEvents = (data.events || []).filter(event =>
+        isPastSection ? isPast(event.date) : isFuture(event.date)
+      );
+
+      // Append new event cards with animation
+      appendEventCards(container, newEvents, isPastSection);
+
+      if (isPastSection) {
+        pastEvents.push(...newEvents);
+        pastPage = data.page || nextPage;
+        pastTotalPages = data.total_pages || totalPages;
+        pastTotal = data.total || pastTotal;
+        updateShowMoreButton('past', pastTotal, pastEvents.length);
+      } else {
+        upcomingEvents.push(...newEvents);
+        upcomingPage = data.page || nextPage;
+        upcomingTotalPages = data.total_pages || totalPages;
+        upcomingTotal = Math.max(0,
+          Number(data.total || upcomingTotal) - Number(data.today_count || 0)
+        );
+        updateShowMoreButton('upcoming', upcomingTotal, upcomingEvents.length);
+      }
+    } catch (err) {
+      console.error('Error loading more events:', err);
+    } finally {
+      if (isPastSection) pastLoading = false; else upcomingLoading = false;
+    }
   }
 
   function appendEventCards(container, events, isPast) {
@@ -370,73 +450,83 @@
     attachImageFallbacks(container);
   }
 
+  function escapeHtml(value) {
+    const element = document.createElement('div');
+    element.textContent = value == null ? '' : String(value);
+    return element.innerHTML;
+  }
+
+  function safeUrl(value, fallback = '') {
+    if (!value) return fallback;
+    try {
+      const parsed = new URL(String(value), window.location.origin);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return fallback;
+      if (parsed.origin !== window.location.origin && parsed.protocol !== 'https:') return fallback;
+      return parsed.href;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   function createEventCard(event, isPast = false, isToday = false) {
-    const hasImage = event.image_url && event.image_url.trim() !== '';
-    const imageUrl = hasImage ? event.image_url : '/assets/logo.webp';
-    const categoryBadge = event.category ? `<div class="event-card-category">${event.category}</div>` : '';
+    const fallbackImage = `${window.location.origin}/assets/logo.webp`;
+    const imageUrl = safeUrl(event.image_url, fallbackImage);
+    const hasImage = Boolean(event.image_url && safeUrl(event.image_url));
+    const title = escapeHtml(event.title || 'Event');
+    const shortDescription = escapeHtml(event.short_description || '');
+    const category = escapeHtml(event.category || '');
+    const time = escapeHtml(event.time || '');
+    const location = escapeHtml(event.location || '');
+    const interestedCount = Number(event.interested_count || 0);
+    const categoryBadge = category ? `<div class="event-card-category">${category}</div>` : '';
     const pastStyle = isPast ? 'opacity: 0.85;' : '';
-
-    // Format date
-    const eventDate = new Date(event.date);
-    const dateDisplay = eventDate.toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
-    });
-
-    // Time display - check for truthy value and non-empty string
-    const timeDisplay = (event.time && event.time.trim() !== '') ? `
-    <div class="event-card-meta-item">
-      <svg fill="currentColor" viewBox="0 0 20 20">
-        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
-      </svg>
-      <span>${event.time}</span>
-    </div>
-  ` : '';
-
-    // Location display - check for truthy value and non-empty string
-    const locationDisplay = (event.location && event.location.trim() !== '') ? `
-    <div class="event-card-meta-item">
-      <svg fill="currentColor" viewBox="0 0 20 20">
-        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/>
-      </svg>
-      <span>${event.location}</span>
-    </div>
-  ` : '';
-
-    // Use slug for URL if available, otherwise fall back to ID
-    const eventUrl = event.slug || event.id;
+    const dateDisplay = escapeHtml(formatCalendarDate(event.date, {
+      day: 'numeric', month: 'short', year: 'numeric'
+    }));
+    const timeDisplay = time ? `
+      <div class="event-card-meta-item">
+        <svg fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
+        </svg>
+        <span>${time}</span>
+      </div>` : '';
+    const locationDisplay = location ? `
+      <div class="event-card-meta-item">
+        <svg fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+          <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/>
+        </svg>
+        <span>${location}</span>
+      </div>` : '';
+    const eventUrl = `/events/${encodeURIComponent(String(event.slug || event.id || ''))}`;
 
     return `
-    <a href="/events/${eventUrl}" class="event-card" style="text-decoration: none; color: inherit; display: block; ${pastStyle}">
-      <div class="event-card-image-container ${hasImage ? 'has-image' : ''}" style="${hasImage ? `--card-image: url('${imageUrl}');` : ''}">
-        <img src="${imageUrl}" alt="${event.title}" class="event-card-image" data-fallback="/assets/logo.webp">
-      </div>
-      <div class="event-card-body">
-        ${categoryBadge}
-        <h3 class="event-card-title">${event.title}</h3>
-        <p class="event-card-description">${event.short_description}</p>
-        <div class="event-card-meta">
-          <div class="event-card-meta-item">
-            <svg fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
-            </svg>
-            <span>${dateDisplay}</span>
-          </div>
-          ${timeDisplay}
-          ${locationDisplay}
-          ${event.interested_count > 0 ? `
-            <div class="event-card-interested">
-              <svg fill="currentColor" viewBox="0 0 20 20">
-                <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/>
-              </svg>
-              <span>${event.interested_count} interested</span>
-            </div>
-          ` : ''}
+      <a href="${eventUrl}" class="event-card" style="text-decoration: none; color: inherit; display: block; ${pastStyle}">
+        <div class="event-card-image-container ${hasImage ? 'has-image' : ''}">
+          <img src="${escapeHtml(imageUrl)}" alt="${title}" class="event-card-image" data-fallback="/assets/logo.webp" loading="lazy" width="640" height="360">
         </div>
-      </div>
-    </a>
-  `;
+        <div class="event-card-body">
+          ${categoryBadge}
+          <h3 class="event-card-title">${title}</h3>
+          <p class="event-card-description">${shortDescription}</p>
+          <div class="event-card-meta">
+            <div class="event-card-meta-item">
+              <svg fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
+              </svg>
+              <span>${dateDisplay}</span>
+            </div>
+            ${timeDisplay}
+            ${locationDisplay}
+            ${interestedCount > 0 ? `
+              <div class="event-card-interested">
+                <svg fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/>
+                </svg>
+                <span>${interestedCount} interested</span>
+              </div>` : ''}
+          </div>
+        </div>
+      </a>`;
   }
 
   function setupEventListeners() {
@@ -455,6 +545,12 @@
           loadAllEvents();
         }, 300);
       });
+    }
+
+    // Retry failed event loads
+    const retryButton = document.getElementById('events-retry');
+    if (retryButton) {
+      retryButton.addEventListener('click', loadAllEvents);
     }
 
     // Show More buttons
@@ -497,8 +593,21 @@
 
     const eventId = getEventIdFromUrl();
     if (eventId) {
-      loadEventDetail(eventId);
-      // Note: setupDetailEventListeners() is called inside loadEventDetail() after rendering
+      const ssrDataElement = document.getElementById('event-ssr-data');
+      let hasServerContent = false;
+      if (ssrDataElement) {
+        try {
+          currentEvent = JSON.parse(ssrDataElement.textContent || '{}');
+          userInterested = Boolean(currentEvent.user_interested);
+          hasServerContent = Boolean(currentEvent && currentEvent.id);
+        } catch (error) {
+          console.warn('Could not read server-rendered event data:', error);
+        }
+      }
+      loadEventDetail(eventId, { preserveContent: hasServerContent });
+      if (hasServerContent) {
+        setupDetailEventListeners();
+      }
     }
   }
 
@@ -523,10 +632,7 @@
       currentEvent = null;
       userInterested = false;
 
-      // Add a small delay to ensure DOM is ready
-      setTimeout(() => {
-        initDetailPage();
-      }, 100);
+      initDetailPage();
     } else if (!e.detail.path.startsWith('/events/')) {
       // Reset state when navigating away from detail pages
       detailListenersInitialized = false;
@@ -535,92 +641,71 @@
     }
   });
 
-  async function loadEventDetail(eventId) {
+  async function loadEventDetail(eventId, { preserveContent = false } = {}) {
     try {
-      // Immediately scroll to top - use instant scroll for better UX
       window.scrollTo(0, 0);
 
-      // Show skeleton with fade-in
       const skeleton = document.getElementById('event-skeleton');
       const content = document.getElementById('event-content');
       const error = document.getElementById('event-error');
+      const hasServerContent = preserveContent && content && content.dataset.ssrEvent === 'true';
 
-      // Hide content and error first
-      if (content) {
-        content.classList.remove('loaded');
-        content.style.display = 'none';
-      }
-      if (error) {
-        error.classList.remove('active');
-        error.style.display = 'none';
-      }
-
-      // Show skeleton with proper transition
-      if (skeleton) {
-        skeleton.style.display = 'block';
-        // Force reflow to ensure display change is applied before adding the active class
-        void skeleton.offsetHeight;
-        // Use requestAnimationFrame to ensure the transition triggers
-        requestAnimationFrame(() => {
+      if (!hasServerContent) {
+        if (content) {
+          content.classList.remove('loaded');
+          content.style.display = 'none';
+        }
+        if (error) {
+          error.classList.remove('active');
+          error.style.display = 'none';
+        }
+        if (skeleton) {
+          skeleton.hidden = false;
+          skeleton.style.display = 'block';
           skeleton.classList.add('active');
-        });
+          skeleton.setAttribute('aria-hidden', 'false');
+        }
       }
 
       const headers = {};
-      // Check both sessionStorage and localStorage for backward compatibility during transition
       const token = sessionStorage.getItem('wovcc_access_token') || localStorage.getItem('wovcc_access_token');
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-      const response = await fetch(`${API_BASE}/events/${eventId}`, { headers });
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const response = await fetch(`${API_BASE}/events/${encodeURIComponent(eventId)}`, { headers });
       const data = await response.json();
 
-      if (data.success && data.event) {
+      if (response.ok && data.success && data.event) {
         currentEvent = data.event;
-        userInterested = data.event.user_interested || false;
+        userInterested = Boolean(data.event.user_interested);
         renderEventDetail(data.event);
         setupDetailEventListeners();
-      } else {
+      } else if (!hasServerContent) {
         showError();
       }
     } catch (error) {
+      if (error.name === 'AbortError') return;
       console.error('Failed to load event:', error);
-      showError();
+      // Keep server-rendered content visible if the enhancement request fails.
+      if (!(preserveContent && document.getElementById('event-content'))) {
+        showError();
+      }
     }
-  } function renderEventDetail(event) {
-    // Fade out skeleton first
+  }
+  function renderEventDetail(event) {
     const skeleton = document.getElementById('event-skeleton');
     const content = document.getElementById('event-content');
 
-    // Remove active class to fade out skeleton
-    if (skeleton && skeleton.classList.contains('active')) {
+    // The detail body is server-rendered. Hide the skeleton immediately rather
+    // than holding the page blank for an animation timeout.
+    if (skeleton) {
       skeleton.classList.remove('active');
-
-      // Wait for skeleton fade-out before showing content
-      setTimeout(() => {
-        skeleton.style.display = 'none';
-
-        // Show content with fade-in
-        if (content) {
-          content.style.display = 'block';
-          void content.offsetHeight;
-          requestAnimationFrame(() => {
-            content.classList.add('loaded');
-          });
-        }
-      }, 300); // Match the CSS transition duration
-    } else {
-      // Fallback if skeleton doesn't exist or wasn't shown
-      if (skeleton) {
-        skeleton.style.display = 'none';
-      }
-      if (content) {
-        content.style.display = 'block';
-        void content.offsetHeight;
-        requestAnimationFrame(() => {
-          content.classList.add('loaded');
-        });
-      }
+      skeleton.hidden = true;
+      skeleton.style.display = 'none';
+      skeleton.setAttribute('aria-hidden', 'true');
+    }
+    if (content) {
+      content.style.display = 'block';
+      content.classList.add('loaded');
+      content.setAttribute('aria-busy', 'false');
     }
 
     // Set title
@@ -628,63 +713,60 @@
     document.title = `${event.title} - WOVCC`;
 
     // Set category
-    if (event.category) {
-      document.getElementById('event-category').textContent = event.category;
-      document.getElementById('event-category').style.display = 'inline-block';
+    const categoryElement = document.getElementById('event-category');
+    if (categoryElement) {
+      categoryElement.textContent = event.category || '';
+      categoryElement.style.display = event.category ? 'inline-block' : 'none';
     }
 
     // Set descriptions
-    document.getElementById('event-short-description').textContent = event.short_description;
+    document.getElementById('event-short-description').textContent = event.short_description || '';
 
-    // Render markdown for long description with sanitization
-    if (typeof marked !== 'undefined') {
-      const rawHtml = marked.parse(event.long_description);
-      // Security: Sanitize the HTML output from marked to prevent XSS
-      if (window.HTMLSanitizer && window.HTMLSanitizer.sanitizeHtml) {
-        document.getElementById('event-long-description').innerHTML = window.HTMLSanitizer.sanitizeHtml(rawHtml);
-      } else {
-        // Fallback: use textContent if sanitizer is not available
-        document.getElementById('event-long-description').textContent = event.long_description;
-      }
+    // Render Markdown only after the server-rendered fallback is visible.
+    const longDescription = document.getElementById('event-long-description');
+    const longDescriptionText = event.long_description || '';
+    if (typeof marked !== 'undefined' && window.HTMLSanitizer && window.HTMLSanitizer.sanitizeHtml) {
+      longDescription.innerHTML = window.HTMLSanitizer.sanitizeHtml(marked.parse(longDescriptionText));
     } else {
-      document.getElementById('event-long-description').textContent = event.long_description;
+      longDescription.textContent = longDescriptionText;
     }
+    longDescription.removeAttribute('data-ssr-text');
 
     // Set banner image
-    if (event.image_url) {
-      const bannerContainer = document.getElementById('event-banner-container');
-      const bannerImage = document.getElementById('event-banner');
-
-      bannerImage.src = event.image_url;
-      bannerImage.alt = event.title;
+    const bannerContainer = document.getElementById('event-banner-container');
+    const bannerImage = document.getElementById('event-banner');
+    const bannerSrc = safeUrl(event.image_url);
+    if (bannerSrc && bannerContainer && bannerImage) {
+      bannerImage.src = bannerSrc;
+      bannerImage.alt = event.title || 'Event banner';
+      bannerImage.style.display = 'block';
       bannerContainer.style.display = 'flex';
-
-      // Set the blurred background image using CSS custom property
       bannerContainer.classList.add('has-image');
-      bannerContainer.style.setProperty('--banner-image', `url("${event.image_url}")`);
-    } else {
-      document.getElementById('event-banner-container').style.display = 'none';
+      bannerContainer.style.setProperty('--banner-image', `url(${JSON.stringify(bannerSrc)})`);
+    } else if (bannerContainer) {
+      bannerContainer.classList.remove('has-image');
+      bannerContainer.style.display = 'none';
     }
 
-    // Set date
-    const eventDate = new Date(event.date);
-    document.getElementById('event-date-display').textContent = eventDate.toLocaleDateString('en-GB', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
+    // Set date using the stored calendar date, not a browser timezone conversion.
+    document.getElementById('event-date-display').textContent = formatCalendarDate(event.date, {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
     });
 
     // Set time
+    const timeContainer = document.getElementById('event-time-container');
     if (event.time) {
       document.getElementById('event-time').textContent = event.time;
-      document.getElementById('event-time-container').style.display = 'block';
+      timeContainer.style.display = 'block';
+    } else {
+      timeContainer.style.display = 'none';
     }
 
     // Set location
+    const locationContainer = document.getElementById('event-location-container');
     if (event.location) {
       document.getElementById('event-location').textContent = event.location;
-      document.getElementById('event-location-container').style.display = 'block';
+      locationContainer.style.display = 'block';
 
       // Try to show Google Maps embed
       const mapContainer = document.getElementById('event-map-container');
@@ -702,6 +784,10 @@
         // Hide map container if no API key
         mapContainer.style.display = 'none';
       }
+    } else {
+      locationContainer.style.display = 'none';
+      const mapContainer = document.getElementById('event-map-container');
+      if (mapContainer) mapContainer.style.display = 'none';
     }
 
     // Set interested count
@@ -711,19 +797,23 @@
     updateInterestButton();
 
     // Show recurring info
+    const recurringInfo = document.getElementById('recurring-info');
     if (event.is_recurring && event.recurrence_pattern) {
-      document.getElementById('recurring-info').style.display = 'block';
+      recurringInfo.style.display = 'block';
       const patternText = event.recurrence_pattern === 'daily' ? 'Daily' :
         event.recurrence_pattern === 'weekly' ? 'Weekly' :
           event.recurrence_pattern === 'monthly' ? 'Monthly' : event.recurrence_pattern;
 
       let endDateText = '';
       if (event.recurrence_end_date) {
-        const endDate = new Date(event.recurrence_end_date);
-        endDateText = ` until ${endDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+        endDateText = ` until ${formatCalendarDate(event.recurrence_end_date, {
+          day: 'numeric', month: 'short', year: 'numeric'
+        })}`;
       }
 
       document.getElementById('recurring-pattern').textContent = `${patternText}${endDateText}`;
+    } else {
+      recurringInfo.style.display = 'none';
     }
   }
 
@@ -884,37 +974,19 @@
     const content = document.getElementById('event-content');
     const error = document.getElementById('event-error');
 
-    // Hide content first
     if (content) {
       content.classList.remove('loaded');
       content.style.display = 'none';
     }
-
-    // Fade out skeleton
     if (skeleton) {
       skeleton.classList.remove('active');
-
-      setTimeout(() => {
-        skeleton.style.display = 'none';
-
-        // Show error with fade-in
-        if (error) {
-          error.style.display = 'block';
-          void error.offsetHeight;
-          requestAnimationFrame(() => {
-            error.classList.add('active');
-          });
-        }
-      }, 300);
-    } else {
-      // Fallback if skeleton doesn't exist
-      if (error) {
-        error.style.display = 'block';
-        void error.offsetHeight;
-        requestAnimationFrame(() => {
-          error.classList.add('active');
-        });
-      }
+      skeleton.hidden = true;
+      skeleton.style.display = 'none';
+      skeleton.setAttribute('aria-hidden', 'true');
+    }
+    if (error) {
+      error.style.display = 'block';
+      error.classList.add('active');
     }
   }
 

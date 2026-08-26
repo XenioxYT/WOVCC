@@ -1,113 +1,179 @@
 {% extends "emails/base.html" %}
 
 {% block header %}
-<h1 style="color: white;">Weekly Signup Report</h1>
-<p style="color: white;">{{ date_range }}</p>
+<h1 style="color: #ffffff; margin: 0 0 6px 0; font-size: 28px; font-weight: 700;">Weekly Signup Report</h1>
+<p style="color: rgba(255,255,255,0.8); margin: 0; font-size: 15px;">{{ date_range }}</p>
 {% endblock %}
 
 {% block content %}
 {% set base_url = site_base_url or (app_config.site_base_url if app_config else '') %}
-<!-- Stats Grid -->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8f9fa; margin: -40px -40px 30px -40px; border-bottom: 2px solid #e9ecef;" bgcolor="#f8f9fa">
-    <tr>
-        <td class="stats-cell" width="25%" style="padding: 20px; text-align: center;" align="center">
-            <h3 style="margin: 0; font-size: 32px; color: #1a5f5f; font-weight: 600;">{{ total_signups }}</h3>
-            <p style="margin: 5px 0 0 0; color: #6c757d; font-size: 14px;">New Members</p>
-        </td>
-        <td class="stats-cell" width="25%" style="padding: 20px; text-align: center;" align="center">
-            <h3 style="margin: 0; font-size: 32px; color: #28a745; font-weight: 600;">£{{ total_revenue }}</h3>
-            <p style="margin: 5px 0 0 0; color: #6c757d; font-size: 14px;">Total Revenue</p>
-        </td>
-        <td class="stats-cell" width="25%" style="padding: 20px; text-align: center;" align="center">
-            <h3 style="margin: 0; font-size: 32px; color: #1a5f5f; font-weight: 600;">{{ spouse_cards }}</h3>
-            <p style="margin: 5px 0 0 0; color: #6c757d; font-size: 14px;">Additional Cards</p>
-        </td>
-        <td class="stats-cell" width="25%" style="padding: 20px; text-align: center;" align="center">
-            <h3 style="margin: 0; font-size: 32px; color: #1a5f5f; font-weight: 600;">{{ newsletter_subs }}</h3>
-            <p style="margin: 5px 0 0 0; color: #6c757d; font-size: 14px;">Newsletter Subs</p>
-        </td>
-    </tr>
+
+<!-- ── Stats (2×2 grid, stays inside container) ──────────────────── -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="margin: 0 0 28px 0; border: 1px solid #e9ecef; border-radius: 10px; overflow: hidden; background: #f8f9fa;" bgcolor="#f8f9fa">
+  <tr>
+    <td width="50%" style="padding: 16px; text-align: center; border-right: 1px solid #e9ecef; border-bottom: 1px solid #e9ecef;" align="center">
+      <div style="font-size: 28px; font-weight: 700; color: #1a5f5f; line-height: 1;">{{ total_signups }}</div>
+      <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; margin-top: 4px;">New Members</div>
+    </td>
+    <td width="50%" style="padding: 16px; text-align: center; border-bottom: 1px solid #e9ecef;" align="center">
+      <div style="font-size: 28px; font-weight: 700; color: #28a745; line-height: 1;">£{{ total_revenue }}</div>
+      <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; margin-top: 4px;">Revenue</div>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" style="padding: 16px; text-align: center; border-right: 1px solid #e9ecef;" align="center">
+      <div style="font-size: 28px; font-weight: 700; color: #1a5f5f; line-height: 1;">{{ spouse_cards }}</div>
+      <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; margin-top: 4px;">Extra Cards</div>
+    </td>
+    <td width="50%" style="padding: 16px; text-align: center;" align="center">
+      <div style="font-size: 28px; font-weight: 700; color: #1a5f5f; line-height: 1;">{{ newsletter_subs }}</div>
+      <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; margin-top: 4px;">Newsletter</div>
+    </td>
+  </tr>
 </table>
 
-<h2 style="color: #1a5f5f; margin-top: 0; font-weight: 600;">Member Details</h2>
-
+<!-- ── Member Cards ──────────────────────────────────────────────── -->
 {% for signup in signups %}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 15px;">
-    <tr>
-        <td style="background-color: #f8f9fa; border-left: 4px solid #1a5f5f; padding: 20px; border-radius: 6px;" bgcolor="#f8f9fa">
-            <h3 style="margin: 0 0 12px 0; color: #1a5f5f; font-size: 20px; font-weight: 600;">{{ loop.index }}. {{ signup.name }}</h3>
-            
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 12px;">
-                <tr>
-                    <td style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Email</div>
-                        <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">{{ signup.email }}</div>
-                    </td>
-                    <td style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Amount Paid</div>
-                        <div style="color: #28a745; font-size: 14px; margin-top: 4px; font-weight: 600;">£{{ signup.amount_paid }}</div>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Phone</div>
-                        <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">{{ signup.phone or 'N/A' }}</div>
-                    </td>
-                    <td style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Membership</div>
-                        <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">{{ signup.membership_tier or 'Member' }}</div>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Additional Card</div>
-                        <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">
-                            <span class="badge {% if signup.has_spouse_card %}badge-yes{% else %}badge-no{% endif %}" style="display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; background-color: {% if signup.has_spouse_card %}#d4edda{% else %}#f8d7da{% endif %}; color: {% if signup.has_spouse_card %}#155724{% else %}#721c24{% endif %};">
-                                {% if signup.has_spouse_card %}Yes{% else %}No{% endif %}
-                            </span>
-                        </div>
-                    </td>
-                    <td style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Newsletter</div>
-                        <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">
-                            <span class="badge {% if signup.newsletter_subscribed %}badge-yes{% else %}badge-no{% endif %}" style="display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; background-color: {% if signup.newsletter_subscribed %}#d4edda{% else %}#f8d7da{% endif %}; color: {% if signup.newsletter_subscribed %}#155724{% else %}#721c24{% endif %};">
-                                {% if signup.newsletter_subscribed %}Yes{% else %}No{% endif %}
-                            </span>
-                        </div>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Signup Date</div>
-                        <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">{{ signup.signup_date }}</div>
-                    </td>
-                    <td style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Membership Expiry</div>
-                        <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">{{ signup.membership_expiry or 'N/A' }}</div>
-                    </td>
-                </tr>
-                <tr>
-                    <td colspan="2" style="padding: 8px 8px 8px 0; vertical-align: top;" valign="top">
-                        <div style="font-weight: 600; color: #6c757d; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Address</div>
-                        {% set address_lines = signup.address_lines or [] %}
-                        {% if address_lines %}
-                            {% for line in address_lines %}
-                                <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">{{ line }}</div>
-                            {% endfor %}
-                        {% else %}
-                            <div style="color: #1a1a1a; font-size: 14px; margin-top: 4px;">N/A</div>
-                        {% endif %}
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
+{% set sc = signup.spouse_card if (signup.has_spouse_card and signup.spouse_card) else None %}
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="margin-bottom: 22px; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden; background: #ffffff;">
+
+  <!-- ── Card Header ─────────────────────────────────────────────── -->
+  <tr>
+    <td style="background-color: #1a5f5f; padding: 16px 24px;" bgcolor="#1a5f5f">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="vertical-align: top;" valign="top">
+            <div style="font-size: 17px; font-weight: 700; color: #ffffff;">{{ loop.index }}. {{ signup.name }}{% if sc %} <span style="color: #d4a574;">&amp;</span> {{ sc.name }}{% endif %}</div>
+          </td>
+          <td align="right" style="text-align: right; white-space: nowrap; vertical-align: top; padding-left: 12px;" valign="top">
+            <div style="font-size: 22px; font-weight: 700; color: #d4a574;">£{{ signup.amount_paid }}</div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- ── Shared Info Row (membership, dates, preferences) ────────── -->
+  <tr>
+    <td style="padding: 18px 24px; background-color: #f8f9fa; border-bottom: 1px solid #e9ecef;" bgcolor="#f8f9fa">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td width="33%" style="padding-right: 8px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Membership</div>
+            <div style="font-size: 13px; font-weight: 600; color: #1a1a1a; margin-top: 2px;">{{ signup.membership_tier or 'Member' }}</div>
+          </td>
+          <td width="34%" style="padding: 0 4px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Signed Up</div>
+            <div style="font-size: 13px; font-weight: 500; color: #1a1a1a; margin-top: 2px;">{{ signup.signup_date }}</div>
+          </td>
+          <td width="33%" style="padding-left: 8px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Expires</div>
+            <div style="font-size: 13px; font-weight: 500; color: #1a1a1a; margin-top: 2px;">{{ signup.membership_expiry or '—' }}</div>
+          </td>
+        </tr>
+      </table>
+      <!-- Badges -->
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top: 10px;">
+        <tr>
+          {% if signup.has_spouse_card %}
+          <td style="padding-right: 6px;">
+            <span style="display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; background-color: #fff3e0; color: #9a5700; border: 1px solid #d4a574;">Extra Card</span>
+          </td>
+          {% endif %}
+          {% if signup.newsletter_subscribed %}
+          <td style="padding-right: 6px;">
+            <span style="display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; background-color: #d4edda; color: #155724; border: 1px solid #b8dac0;">Newsletter</span>
+          </td>
+          {% endif %}
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- ── Primary Member Details ──────────────────────────────────── -->
+  <tr>
+    <td style="padding: 20px 24px {% if sc %}14px{% else %}20px{% endif %} 24px; background-color: #ffffff;" bgcolor="#ffffff">
+      {% if sc %}
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #1a5f5f; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid #e9ecef;">Primary Member</div>
+      {% endif %}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td width="50%" style="padding-right: 12px; padding-bottom: 10px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Name</div>
+            <div style="font-size: 14px; font-weight: 600; color: #1a1a1a; margin-top: 3px;">{{ signup.name }}</div>
+          </td>
+          <td width="50%" style="padding-bottom: 10px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Email</div>
+            <div style="font-size: 14px; font-weight: 500; color: #1a1a1a; margin-top: 3px;">{{ signup.email }}</div>
+          </td>
+        </tr>
+        <tr>
+          <td width="50%" style="padding-right: 12px; padding-bottom: 10px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Phone</div>
+            <div style="font-size: 14px; font-weight: 500; color: #1a1a1a; margin-top: 3px;">{{ signup.phone or '—' }}</div>
+          </td>
+          <td width="50%" style="padding-bottom: 10px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Address</div>
+            {% set address_lines = signup.address_lines or [] %}
+            {% if address_lines %}
+              <div style="font-size: 14px; font-weight: 500; color: #1a1a1a; margin-top: 3px;">{{ address_lines | join(', ') }}</div>
+            {% else %}
+              <div style="font-size: 14px; font-weight: 500; color: #6c757d; margin-top: 3px;">—</div>
+            {% endif %}
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  {% if sc %}
+  <!-- ── Additional Card Holder ──────────────────────────────────── -->
+  <tr>
+    <td style="padding: 0 24px 20px 24px; background-color: #ffffff;" bgcolor="#ffffff">
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #1a5f5f; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid #e9ecef;">Additional Card Holder</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td width="50%" style="padding-right: 12px; padding-bottom: 10px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Name</div>
+            <div style="font-size: 14px; font-weight: 600; color: #1a1a1a; margin-top: 3px;">{{ sc.name }}</div>
+          </td>
+          <td width="50%" style="padding-bottom: 10px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Email</div>
+            <div style="font-size: 14px; font-weight: 500; color: #1a1a1a; margin-top: 3px;">{{ sc.email or '—' }}</div>
+          </td>
+        </tr>
+        <tr>
+          <td width="50%" style="padding-right: 12px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Phone</div>
+            <div style="font-size: 14px; font-weight: 500; color: #1a1a1a; margin-top: 3px;">{{ sc.phone or '—' }}</div>
+          </td>
+          <td width="50%" style="vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Address</div>
+            {% if sc.address_lines %}
+              <div style="font-size: 14px; font-weight: 500; color: #1a1a1a; margin-top: 3px;">{{ sc.address_lines | join(', ') }}</div>
+            {% else %}
+              <div style="font-size: 14px; font-weight: 500; color: #6c757d; margin-top: 3px;">—</div>
+            {% endif %}
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  {% endif %}
+
 </table>
 {% endfor %}
+
 {% endblock %}
 
 {% block footer %}
-<p style="color: #6c757d;"><strong>Wickersley Cricket Club</strong></p>
-<p style="color: #6c757d;">This report was automatically generated by the WOVCC membership system.</p>
-<p style="color: #6c757d;">To view full member details, log in to the admin dashboard at <a href="{{ base_url }}/admin" style="color: #1a5f5f;">{{ base_url }}/admin</a></p>
+<p style="margin: 6px 0; font-weight: 700; color: #1a5f5f; font-size: 15px;">Wickersley Old Village Cricket Club</p>
+<p style="margin: 6px 0; color: #6c757d; font-size: 13px;">Automatically generated by the WOVCC membership system.</p>
+<p style="margin: 12px 0 6px 0; font-size: 12px; color: #6c757d;">
+  View full member details in the
+  <a href="{{ base_url }}/admin" style="color: #1a5f5f; font-weight: 600; text-decoration: none;">admin dashboard</a>
+</p>
 {% endblock %}

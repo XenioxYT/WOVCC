@@ -151,7 +151,7 @@ Wickersley S66 2HL.{% endblock
           <!-- Optional External Livestream Player (Primary Match) -->
           <div class="livestream-container" id="external-livestream-container" style="display: none;">
             <h3 id="livestream-match-title">Live Stream</h3>
-            <iframe class="livestream-player" id="external-livestream-player" src="" frameborder="0"
+            <iframe title="Live match stream" class="livestream-player" id="external-livestream-player" src="" frameborder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowfullscreen>
             </iframe>
@@ -227,32 +227,38 @@ Wickersley S66 2HL.{% endblock
 
       {% if has_today_events %}
       <!-- Happening Today -->
-      <div style="text-align: center; margin-bottom: 1.5rem;">
-        <span
-          style="display: inline-block; background: linear-gradient(135deg, #dc3545, #c82333); color: white; padding: 6px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
-          🎉 Happening Today
-        </span>
+      <div class="homepage-events-badge-wrapper">
+        <span class="homepage-events-badge homepage-events-badge--today">Happening Today</span>
       </div>
-      <div
-        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+      <div class="events-grid" style="margin-bottom: 2rem;">
         {% for event in today_events[:3] %}
-        <a href="/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}"
-          style="display: block; text-decoration: none; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border: 2px solid var(--accent-color); transition: transform 0.3s ease, box-shadow 0.3s ease;">
+        <a href="/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}" class="event-card homepage-event-card--today">
           {% if event.image_url %}
-          <div style="height: 160px; overflow: hidden;">
-            <img src="{{ event.image_url }}" alt="{{ event.title }}"
-              style="width: 100%; height: 100%; object-fit: cover;">
+          <div class="event-card-image-container has-image" style="--card-image: url('{{ event.image_url }}')">
+            <img src="{{ event.image_url }}" alt="{{ event.title }}" class="event-card-image">
+          </div>
+          {% else %}
+          <div class="event-card-image-container">
+            <svg style="width: 48px; height: 48px; color: var(--text-light); opacity: 0.4;" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd" />
+            </svg>
           </div>
           {% endif %}
-          <div style="padding: 1.25rem;">
-            <h3 style="margin: 0 0 0.5rem 0; font-size: 1.15rem; color: var(--text-dark); font-weight: 700;">{{
-              event.title }}</h3>
-            <p style="margin: 0 0 0.75rem 0; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5;">{{
-              event.short_description[:100] }}{% if event.short_description|length > 100 %}...{% endif %}</p>
-            <div
-              style="display: flex; align-items: center; gap: 0.75rem; color: var(--text-light); font-size: 0.85rem;">
-              <span>📍 {{ event.location or 'WOVCC Clubhouse' }}</span>
-              {% if event.time %}<span>⏰ {{ event.time }}</span>{% endif %}
+          <div class="event-card-body">
+            {% if event.category %}<span class="event-card-category">{{ event.category }}</span>{% endif %}
+            <h3 class="event-card-title">{{ event.title }}</h3>
+            <p class="event-card-description">{{ event.short_description[:120] }}{% if event.short_description|length > 120 %}...{% endif %}</p>
+            <div class="event-card-meta">
+              <div class="event-card-meta-item">
+                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" /></svg>
+                <span>{{ event.location or 'WOVCC Clubhouse' }}</span>
+              </div>
+              {% if event.time %}
+              <div class="event-card-meta-item">
+                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd" /></svg>
+                <span>{{ event.time }}</span>
+              </div>
+              {% endif %}
             </div>
           </div>
         </a>
@@ -261,35 +267,38 @@ Wickersley S66 2HL.{% endblock
 
       {% elif has_upcoming_events %}
       <!-- Upcoming Events -->
-      <div style="text-align: center; margin-bottom: 1.5rem;">
-        <span
-          style="display: inline-block; background: linear-gradient(135deg, var(--primary-color), var(--primary-dark)); color: white; padding: 6px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
-          Upcoming Events
-        </span>
+      <div class="homepage-events-badge-wrapper">
+        <span class="homepage-events-badge">Upcoming Events</span>
       </div>
-      <div
-        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+      <div class="events-grid" style="margin-bottom: 2rem;">
         {% for event in upcoming_events %}
-        <a href="/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}"
-          style="display: block; text-decoration: none; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08); border: 1px solid var(--border-color); transition: transform 0.3s ease, box-shadow 0.3s ease;">
+        <a href="/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}" class="event-card">
           {% if event.image_url %}
-          <div style="height: 160px; overflow: hidden;">
-            <img src="{{ event.image_url }}" alt="{{ event.title }}"
-              style="width: 100%; height: 100%; object-fit: cover;">
+          <div class="event-card-image-container has-image" style="--card-image: url('{{ event.image_url }}')">
+            <img src="{{ event.image_url }}" alt="{{ event.title }}" class="event-card-image">
+          </div>
+          {% else %}
+          <div class="event-card-image-container">
+            <svg style="width: 48px; height: 48px; color: var(--text-light); opacity: 0.4;" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd" />
+            </svg>
           </div>
           {% endif %}
-          <div style="padding: 1.25rem;">
-            <p
-              style="margin: 0 0 0.5rem 0; color: var(--accent-color); font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">
-              {{ event.date_display }}</p>
-            <h3 style="margin: 0 0 0.5rem 0; font-size: 1.15rem; color: var(--text-dark); font-weight: 700;">{{
-              event.title }}</h3>
-            <p style="margin: 0 0 0.75rem 0; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5;">{{
-              event.short_description[:100] }}{% if event.short_description|length > 100 %}...{% endif %}</p>
-            <div
-              style="display: flex; align-items: center; gap: 0.75rem; color: var(--text-light); font-size: 0.85rem;">
-              <span>📍 {{ event.location or 'WOVCC Clubhouse' }}</span>
-              {% if event.time %}<span>⏰ {{ event.time }}</span>{% endif %}
+          <div class="event-card-body">
+            <span class="event-card-category">{{ event.date_display }}</span>
+            <h3 class="event-card-title">{{ event.title }}</h3>
+            <p class="event-card-description">{{ event.short_description[:120] }}{% if event.short_description|length > 120 %}...{% endif %}</p>
+            <div class="event-card-meta">
+              <div class="event-card-meta-item">
+                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" /></svg>
+                <span>{{ event.location or 'WOVCC Clubhouse' }}</span>
+              </div>
+              {% if event.time %}
+              <div class="event-card-meta-item">
+                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd" /></svg>
+                <span>{{ event.time }}</span>
+              </div>
+              {% endif %}
             </div>
           </div>
         </a>

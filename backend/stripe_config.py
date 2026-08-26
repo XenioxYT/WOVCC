@@ -33,7 +33,7 @@ else:
     print("WARNING: STRIPE_SECRET_KEY not set. Stripe functionality will be disabled.")
 
 
-def create_checkout_session(customer_id: str = None, email: str = None, user_id: int = None, include_spouse_card: bool = False, activation_token: str = None):
+def create_checkout_session(customer_id: str = None, email: str = None, user_id: int = None, include_spouse_card: bool = False, activation_token: str = None, spouse_card_name: str = None, spouse_card_email: str = None, spouse_card_phone: str = None, spouse_card_address1: str = None, spouse_card_address2: str = None, spouse_card_city: str = None, spouse_card_postcode: str = None, spouse_card_country: str = None):
     """
     Create a Stripe Checkout session for membership payment
     
@@ -43,6 +43,7 @@ def create_checkout_session(customer_id: str = None, email: str = None, user_id:
         user_id: User ID to include in metadata (optional)
         include_spouse_card: Whether to include spouse card addon (optional)
         activation_token: Secure token for account activation (optional)
+        spouse_card_*: Additional card holder contact details (optional)
     
     Returns:
         Stripe Checkout Session object
@@ -75,7 +76,16 @@ def create_checkout_session(customer_id: str = None, email: str = None, user_id:
         'success_url': success_url,
         'cancel_url': os.environ.get('STRIPE_CANCEL_URL', f'{default_frontend_url}/join/cancel'),
         'line_items': [],
-        'metadata': {},
+        'metadata': {
+            'spouse_card_name': spouse_card_name or '',
+            'spouse_card_email': spouse_card_email or '',
+            'spouse_card_phone': spouse_card_phone or '',
+            'spouse_card_address1': spouse_card_address1 or '',
+            'spouse_card_address2': spouse_card_address2 or '',
+            'spouse_card_city': spouse_card_city or '',
+            'spouse_card_postcode': spouse_card_postcode or '',
+            'spouse_card_country': spouse_card_country or ''
+        },
         # WOVCC Brand Colors
         'ui_mode': 'hosted',
         'custom_text': {
@@ -142,10 +152,8 @@ def create_checkout_session(customer_id: str = None, email: str = None, user_id:
             'name': 'auto'
         }
     else:
-        # New customer - create one and collect billing details
+        # New customer - create one; address/phone collected on our signup form
         session_params['customer_creation'] = 'always'
-        session_params['billing_address_collection'] = 'required'
-        session_params['phone_number_collection'] = {'enabled': True}
         if email:
             session_params['customer_email'] = email
     
@@ -206,7 +214,7 @@ def verify_webhook_signature(payload: bytes, sig_header: str):
         return None
 
 
-def create_spouse_card_checkout_session(customer_id: str = None, email: str = None, user_id: int = None):
+def create_spouse_card_checkout_session(customer_id: str = None, email: str = None, user_id: int = None, spouse_card_name: str = None, spouse_card_email: str = None, spouse_card_phone: str = None, spouse_card_address1: str = None, spouse_card_address2: str = None, spouse_card_city: str = None, spouse_card_postcode: str = None, spouse_card_country: str = None):
     """
     Create a Stripe Checkout session for additional card only (for existing members)
     This creates a second physical card that shares the same membership account.
@@ -215,6 +223,7 @@ def create_spouse_card_checkout_session(customer_id: str = None, email: str = No
         customer_id: Existing Stripe customer ID (optional)
         email: Customer email
         user_id: User ID to include in metadata (required)
+        spouse_card_*: Additional card holder contact details (optional)
     
     Returns:
         Stripe Checkout Session object
@@ -241,7 +250,15 @@ def create_spouse_card_checkout_session(customer_id: str = None, email: str = No
         'line_items': [],
         'metadata': {
             'user_id': str(user_id),
-            'spouse_card_only': 'true'
+            'spouse_card_only': 'true',
+            'spouse_card_name': spouse_card_name or '',
+            'spouse_card_email': spouse_card_email or '',
+            'spouse_card_phone': spouse_card_phone or '',
+            'spouse_card_address1': spouse_card_address1 or '',
+            'spouse_card_address2': spouse_card_address2 or '',
+            'spouse_card_city': spouse_card_city or '',
+            'spouse_card_postcode': spouse_card_postcode or '',
+            'spouse_card_country': spouse_card_country or ''
         },
         'ui_mode': 'hosted',
         'custom_text': {

@@ -1,158 +1,191 @@
 {% extends "emails/base.html" %}
 
 {% block header %}
-<h1 style="color: white;">Welcome to WOVCC</h1>
-<p style="color: white;">Your membership is now active</p>
+<h1 style="color: #ffffff; margin: 0 0 6px 0; font-size: 28px; font-weight: 700;">Welcome to WOVCC</h1>
+<p style="color: rgba(255,255,255,0.8); margin: 0; font-size: 15px;">Your membership is now active</p>
 {% endblock %}
 
 {% block content %}
 {% set base_url = site_base_url or (app_config.site_base_url if app_config else '') %}
-<p class="dark-text" style="font-size: 18px; color: #1a1a1a; margin: 0 0 20px 0;">Dear {{ name }},</p>
 
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 20px auto;">
-    <tr>
-        <td style="background-color: #d4edda; color: #155724; padding: 12px 24px; border-radius: 8px; border-left: 4px solid #28a745; font-weight: 600; font-size: 16px; text-align: center;" bgcolor="#d4edda" align="center">
-            ✓ Membership Active
-        </td>
-    </tr>
-</table>
-
-<p style="font-size: 16px; margin: 25px 0; color: #495057;">
-    Thank you for joining Wickersley Old Village Cricket Club! Your payment has been processed and your membership is now active.
+<!-- ── Greeting ──────────────────────────────────────────────────── -->
+<p style="font-size: 17px; color: #1a1a1a; margin: 0 0 6px 0;">Hi {{ name }},</p>
+<p style="font-size: 15px; color: #495057; margin: 0 0 24px 0;">
+  Thank you for joining Wickersley Old Village Cricket Club! Your payment has been processed and your membership is active.
 </p>
 
-<!-- Receipt Box -->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 30px 0; border: 2px solid #e9ecef; border-radius: 8px;">
-    <tr>
-        <td style="padding: 20px 25px 15px 25px; background-color: #f8f9fa; border-bottom: 2px solid #e9ecef;" bgcolor="#f8f9fa">
-            <p class="gray-text" style="margin: 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d; font-weight: 600;">Payment Receipt</p>
-        </td>
-    </tr>
-    <tr>
-        <td class="light-bg" style="padding: 20px 25px; background-color: #ffffff;" bgcolor="#ffffff">
+<!-- ── Membership Card ───────────────────────────────────────────── -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="margin-bottom: 24px; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden;">
+
+  <!-- Card Header -->
+  <tr>
+    <td style="background-color: #1a5f5f; padding: 16px 24px;" bgcolor="#1a5f5f">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="vertical-align: top;" valign="top">
+            <div style="font-size: 17px; font-weight: 700; color: #ffffff;">{{ name }}{% if has_spouse_card and spouse_card_name %} <span style="color: #d4a574;">&amp;</span> {{ spouse_card_name }}{% endif %}</div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- Membership Info Strip -->
+  <tr>
+    <td style="padding: 16px 24px; background-color: #f8f9fa; border-bottom: 1px solid #e9ecef;" bgcolor="#f8f9fa">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td width="50%" style="padding-right: 8px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Membership</div>
+            <div style="font-size: 13px; font-weight: 600; color: #1a1a1a; margin-top: 2px;">Annual Member</div>
+          </td>
+          {% if membership_expiry %}
+          <td width="50%" style="vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Valid Until</div>
+            <div style="font-size: 13px; font-weight: 600; color: #1a1a1a; margin-top: 2px;">{{ membership_expiry }}</div>
+          </td>
+          {% endif %}
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- Primary Member Details -->
+  <tr>
+    <td style="padding: 20px 24px {% if has_spouse_card and spouse_card_name %}14px{% else %}20px{% endif %} 24px; background-color: #ffffff;" bgcolor="#ffffff">
+      {% if has_spouse_card and spouse_card_name %}
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #1a5f5f; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid #e9ecef;">Primary Member</div>
+      {% endif %}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td width="50%" style="padding-right: 12px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Name</div>
+            <div style="font-size: 14px; font-weight: 600; color: #1a1a1a; margin-top: 3px;">{{ name }}</div>
+          </td>
+          <td width="50%" style="vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Email</div>
+            <div style="font-size: 14px; font-weight: 500; color: #1a1a1a; margin-top: 3px;">{{ to_email }}</div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  {% if has_spouse_card and spouse_card_name %}
+  <!-- Additional Card Holder -->
+  <tr>
+    <td style="padding: 0 24px 20px 24px; background-color: #ffffff;" bgcolor="#ffffff">
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #1a5f5f; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid #e9ecef;">Additional Card Holder</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td width="50%" style="padding-right: 12px; vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Name</div>
+            <div style="font-size: 14px; font-weight: 600; color: #1a1a1a; margin-top: 3px;">{{ spouse_card_name }}</div>
+          </td>
+          {% if spouse_card_email %}
+          <td width="50%" style="vertical-align: top;" valign="top">
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Email</div>
+            <div style="font-size: 14px; font-weight: 500; color: #1a1a1a; margin-top: 3px;">{{ spouse_card_email }}</div>
+          </td>
+          {% endif %}
+        </tr>
+      </table>
+    </td>
+  </tr>
+  {% endif %}
+
+</table>
+
+<!-- ── Payment Receipt ───────────────────────────────────────────── -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="margin-bottom: 24px; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden;">
+  <tr>
+    <td style="padding: 14px 24px; background-color: #f8f9fa; border-bottom: 1px solid #e9ecef;" bgcolor="#f8f9fa">
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c757d;">Payment Receipt</div>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding: 16px 24px; background-color: #ffffff;" bgcolor="#ffffff">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                    <td style="padding: 12px 0; border-bottom: 1px solid #f8f9fa;">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                            <tr>
-                                <td class="gray-text" style="color: #495057; font-weight: 500; font-size: 15px;">Annual Membership</td>
-                                <td class="dark-text" align="right" style="color: #1a1a1a; font-weight: 600; font-size: 15px;">{{ currency_symbol }}{{ base_membership_price }}</td>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-                {% if has_spouse_card %}
-                <tr>
-                    <td style="padding: 12px 0; border-bottom: 1px solid #f8f9fa;">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                            <tr>
-                                <td class="gray-text" style="color: #495057; font-weight: 500; font-size: 15px;">Additional Extra Card</td>
-                                <td class="dark-text" align="right" style="color: #1a1a1a; font-weight: 600; font-size: 15px;">{{ currency_symbol }}{{ extra_card_price }}</td>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-                {% endif %}
-                {% if membership_expiry %}
-                <tr>
-                    <td style="padding: 12px 0 0 0;">
-                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                            <tr>
-                                <td class="gray-text" style="color: #495057; font-weight: 500; font-size: 15px;">Valid Until</td>
-                                <td class="dark-text" align="right" style="color: #1a1a1a; font-weight: 600; font-size: 15px;">{{ membership_expiry }}</td>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-                {% endif %}
+              <tr>
+                <td style="font-size: 14px; font-weight: 500; color: #495057;">Annual Membership</td>
+                <td align="right" style="font-size: 14px; font-weight: 600; color: #1a1a1a;">{{ currency_symbol }}{{ base_membership_price }}</td>
+              </tr>
             </table>
-        </td>
-    </tr>
-    <tr>
-        <td style="padding: 20px 25px; background-color: #1a5f5f; color: #ffffff; font-size: 18px;" bgcolor="#1a5f5f">
+          </td>
+        </tr>
+        {% if has_spouse_card %}
+        <tr>
+          <td style="padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                    <td style="color: #ffffff; font-weight: 600;">Total Paid</td>
-                    <td align="right" style="color: #ffffff; font-size: 28px; font-weight: 700;">{{ currency_symbol }}{{ amount_paid }}</td>
-                </tr>
+              <tr>
+                <td style="font-size: 14px; font-weight: 500; color: #495057;">Additional Card</td>
+                <td align="right" style="font-size: 14px; font-weight: 600; color: #1a1a1a;">{{ currency_symbol }}{{ extra_card_price }}</td>
+              </tr>
             </table>
-        </td>
-    </tr>
+          </td>
+        </tr>
+        {% endif %}
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding: 16px 24px; background-color: #1a5f5f;" bgcolor="#1a5f5f">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="font-size: 15px; font-weight: 600; color: #ffffff;">Total Paid</td>
+          <td align="right" style="font-size: 24px; font-weight: 700; color: #ffffff;">{{ currency_symbol }}{{ amount_paid }}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
 </table>
 
-<h2 style="color: #1a5f5f; font-size: 20px; font-weight: 700; margin: 35px 0 20px 0; padding-bottom: 10px; border-bottom: 3px solid #d4a574;">What's Next?</h2>
+<!-- ── Get Involved / Promotions ─────────────────────────────────── -->
+{% if not newsletter_subscribed %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="margin-bottom: 16px; border: 1px solid #e9ecef; border-radius: 10px; overflow: hidden; background: #f8f9fa;" bgcolor="#f8f9fa">
+  <tr>
+    <td style="padding: 18px 24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="vertical-align: top; padding-right: 16px;" valign="top">
+            <div style="font-size: 15px; font-weight: 700; color: #1a5f5f; margin-bottom: 4px;">Stay in the loop</div>
+            <div style="font-size: 13px; color: #495057; line-height: 1.5;">You opted out of our newsletter — no problem! If you change your mind, you can subscribe anytime from your member area to get club news, events, and exclusive offers.</div>
+          </td>
+          <td width="120" style="vertical-align: middle; text-align: center;" valign="middle" align="center">
+            <a href="{{ base_url }}/members" style="display: inline-block; padding: 10px 18px; background-color: #1a5f5f; color: #ffffff; font-size: 13px; font-weight: 600; border-radius: 6px; text-decoration: none;">Subscribe</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+{% endif %}
 
-<!-- Link Cards (2x2 grid) -->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 20px 0 30px 0;">
-    <tr>
-        <td class="mobile-stack" width="50%" style="padding-right: 6px; padding-bottom: 12px;" valign="top">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8f9fa; border: 2px solid #e9ecef; border-radius: 8px;" bgcolor="#f8f9fa">
-                <tr>
-                    <td style="padding: 20px 15px; text-align: center;" align="center">
-                        <a href="{{ base_url }}/events" style="text-decoration: none; display: block;">
-                            <p style="font-size: 32px; margin: 0 0 8px 0;">📅</p>
-                            <p style="margin: 0; font-weight: 600; color: #1a5f5f; font-size: 15px;">View Events</p>
-                            <p style="margin: 4px 0 0 0; font-size: 13px; color: #6c757d;">Upcoming club events</p>
-                        </a>
-                    </td>
-                </tr>
-            </table>
-        </td>
-        <td class="mobile-stack" width="50%" style="padding-left: 6px; padding-bottom: 12px;" valign="top">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8f9fa; border: 2px solid #e9ecef; border-radius: 8px;" bgcolor="#f8f9fa">
-                <tr>
-                    <td style="padding: 20px 15px; text-align: center;" align="center">
-                        <a href="{{ base_url }}/matches" style="text-decoration: none; display: block;">
-                            <p style="font-size: 32px; margin: 0 0 8px 0;">🏏</p>
-                            <p style="margin: 0; font-weight: 600; color: #1a5f5f; font-size: 15px;">Match Fixtures</p>
-                            <p style="margin: 4px 0 0 0; font-size: 13px; color: #6c757d;">See the schedule</p>
-                        </a>
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
-    <tr>
-        <td class="mobile-stack" width="50%" style="padding-right: 6px;" valign="top">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8f9fa; border: 2px solid #e9ecef; border-radius: 8px;" bgcolor="#f8f9fa">
-                <tr>
-                    <td style="padding: 20px 15px; text-align: center;" align="center">
-                        <a href="{{ base_url }}/members" style="text-decoration: none; display: block;">
-                            <p style="font-size: 32px; margin: 0 0 8px 0;">👤</p>
-                            <p style="margin: 0; font-weight: 600; color: #1a5f5f; font-size: 15px;">Member Area</p>
-                            <p style="margin: 4px 0 0 0; font-size: 13px; color: #6c757d;">Access your account</p>
-                        </a>
-                    </td>
-                </tr>
-            </table>
-        </td>
-        <td class="mobile-stack" width="50%" style="padding-left: 6px;" valign="top">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8f9fa; border: 2px solid #e9ecef; border-radius: 8px;" bgcolor="#f8f9fa">
-                <tr>
-                    <td style="padding: 20px 15px; text-align: center;" align="center">
-                        <a href="{{ base_url }}/contact" style="text-decoration: none; display: block;">
-                            <p style="font-size: 32px; margin: 0 0 8px 0;">✉️</p>
-                            <p style="margin: 0; font-weight: 600; color: #1a5f5f; font-size: 15px;">Contact Us</p>
-                            <p style="margin: 4px 0 0 0; font-size: 13px; color: #6c757d;">Get in touch</p>
-                        </a>
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="margin-bottom: 24px; border: 1px solid #e9ecef; border-radius: 10px; overflow: hidden; background: #f8f9fa;" bgcolor="#f8f9fa">
+  <tr>
+    <td width="50%" style="padding: 18px 16px 18px 24px; vertical-align: top; border-right: 1px solid #e9ecef;" valign="top">
+      <a href="{{ base_url }}/events" style="text-decoration: none; display: block;">
+        <div style="font-size: 13px; font-weight: 700; color: #1a5f5f; margin-bottom: 3px;">Upcoming Events</div>
+        <div style="font-size: 12px; color: #6c757d; line-height: 1.4;">See what's happening at the club and get involved.</div>
+      </a>
+    </td>
+    <td width="50%" style="padding: 18px 24px 18px 16px; vertical-align: top;" valign="top">
+      <a href="{{ base_url }}/members" style="text-decoration: none; display: block;">
+        <div style="font-size: 13px; font-weight: 700; color: #1a5f5f; margin-bottom: 3px;">Your Member Area</div>
+        <div style="font-size: 12px; color: #6c757d; line-height: 1.4;">Log in to manage your account and access member perks.</div>
+      </a>
+    </td>
+  </tr>
 </table>
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 25px 0;">
-    <tr>
-        <td class="info-box-dark" style="background-color: #e7f3ff; border-left: 4px solid #1a5f5f; padding: 20px; border-radius: 8px;" bgcolor="#e7f3ff">
-            <p class="info-text-dark" style="margin: 0; color: #144a4a; font-size: 15px; line-height: 1.6;">
-                Need help? If you have any questions about your membership, feel free to contact us at <a href="mailto:info@wickersleycricket.com" style="color: #1a5f5f; font-weight: 600; text-decoration: none;">info@wickersleycricket.com</a>
-            </p>
-        </td>
-    </tr>
-</table>
-
-<p style="margin-top: 30px; font-size: 15px; color: #495057;">
-    We look forward to seeing you at the club!
+<p style="font-size: 14px; color: #495057; margin: 0; line-height: 1.6;">
+  We look forward to seeing you at the club! If you have any questions, feel free to <a href="{{ base_url }}/contact" style="color: #1a5f5f; font-weight: 600; text-decoration: none;">get in touch</a>.
 </p>
 {% endblock %}

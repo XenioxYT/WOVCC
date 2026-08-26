@@ -39,6 +39,15 @@ class User(Base):
     stripe_customer_id = Column(String(255), nullable=True, index=True)
     payment_status = Column(String(50), default='pending')  # pending, active, expired, cancelled
     has_spouse_card = Column(Boolean, default=False)  # Whether user has purchased spouse card addon
+    # Additional card holder details
+    spouse_card_name = Column(String(255), nullable=True)
+    spouse_card_email = Column(String(255), nullable=True)
+    spouse_card_phone = Column(String(50), nullable=True)
+    spouse_card_address_line1 = Column(String(255), nullable=True)
+    spouse_card_address_line2 = Column(String(255), nullable=True)
+    spouse_card_city = Column(String(100), nullable=True)
+    spouse_card_postal_code = Column(String(50), nullable=True)
+    spouse_card_country = Column(String(2), nullable=True)
     membership_start_date = Column(DateTime, nullable=True)  # When membership started
     membership_expiry_date = Column(DateTime, nullable=True)  # When membership expires
     # Contact details captured via Stripe Checkout
@@ -68,6 +77,14 @@ class User(Base):
             'newsletter': self.newsletter,
             'payment_status': self.payment_status,
             'has_spouse_card': self.has_spouse_card,
+            'spouse_card_name': self.spouse_card_name,
+            'spouse_card_email': self.spouse_card_email,
+            'spouse_card_phone': self.spouse_card_phone,
+            'spouse_card_address_line1': self.spouse_card_address_line1,
+            'spouse_card_address_line2': self.spouse_card_address_line2,
+            'spouse_card_city': self.spouse_card_city,
+            'spouse_card_postal_code': self.spouse_card_postal_code,
+            'spouse_card_country': self.spouse_card_country,
             'membership_start_date': self.membership_start_date.isoformat() if self.membership_start_date else None,
             'membership_expiry_date': self.membership_expiry_date.isoformat() if self.membership_expiry_date else None,
             'phone': self.phone,
@@ -97,7 +114,23 @@ class PendingRegistration(Base):
     password_hash = Column(String(255), nullable=False)
     activation_token = Column(String(255), unique=True, index=True, nullable=False)  # Secure token for account activation
     newsletter = Column(Boolean, default=False)
+    # Main member contact details (collected on signup form)
+    phone = Column(String(50), nullable=True)
+    address_line1 = Column(String(255), nullable=True)
+    address_line2 = Column(String(255), nullable=True)
+    city = Column(String(100), nullable=True)
+    postal_code = Column(String(50), nullable=True)
+    country = Column(String(2), nullable=True)
     include_spouse_card = Column(Boolean, default=False)  # Whether user wants spouse card addon
+    # Additional card holder details
+    spouse_card_name = Column(String(255), nullable=True)
+    spouse_card_email = Column(String(255), nullable=True)
+    spouse_card_phone = Column(String(50), nullable=True)
+    spouse_card_address_line1 = Column(String(255), nullable=True)
+    spouse_card_address_line2 = Column(String(255), nullable=True)
+    spouse_card_city = Column(String(100), nullable=True)
+    spouse_card_postal_code = Column(String(50), nullable=True)
+    spouse_card_country = Column(String(2), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     def to_dict(self):
@@ -106,7 +139,21 @@ class PendingRegistration(Base):
             'name': self.name,
             'email': self.email,
             'newsletter': self.newsletter,
+            'phone': self.phone,
+            'address_line1': self.address_line1,
+            'address_line2': self.address_line2,
+            'city': self.city,
+            'postal_code': self.postal_code,
+            'country': self.country,
             'include_spouse_card': self.include_spouse_card,
+            'spouse_card_name': self.spouse_card_name,
+            'spouse_card_email': self.spouse_card_email,
+            'spouse_card_phone': self.spouse_card_phone,
+            'spouse_card_address_line1': self.spouse_card_address_line1,
+            'spouse_card_address_line2': self.spouse_card_address_line2,
+            'spouse_card_city': self.spouse_card_city,
+            'spouse_card_postal_code': self.spouse_card_postal_code,
+            'spouse_card_country': self.spouse_card_country,
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
 
@@ -154,14 +201,18 @@ class Event(Base):
     # Self-referential relationship for recurring events
     parent_event = relationship('Event', remote_side=[id], backref='recurring_instances')
     
-    def to_dict(self, include_sensitive=False):
-        """Convert event to dictionary"""
+    def to_dict(self, include_sensitive=False, summary=False):
+        """Convert event to a public or administrative dictionary.
+
+        Public event cards do not need the full Markdown body. Keeping that
+        field out of list responses materially reduces HTML/API payloads while
+        preserving the full shape for event detail and admin callers.
+        """
         data = {
             'id': self.id,
             'slug': self.slug,
             'title': self.title,
             'short_description': self.short_description,
-            'long_description': self.long_description,
             'date': self.date.isoformat() if self.date else None,
             'date_display': self.date.strftime('%A, %d %B %Y') if self.date else None,
             'time': self.time,
@@ -181,6 +232,9 @@ class Event(Base):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
         }
+
+        if not summary:
+            data['long_description'] = self.long_description
         
         if include_sensitive:
             data['created_by_user_id'] = self.created_by_user_id

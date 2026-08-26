@@ -210,7 +210,7 @@
             if (!container) return;
             let html = '';
             for (let i = 0; i < count; i++) {
-                html += `<div class="skeleton-card"><div class="skeleton-loader skeleton-line short" style="margin-bottom:12px;"></div><div class="skeleton-loader skeleton-line medium" style="margin-bottom:8px;"></div><div class="skeleton-loader skeleton-line long" style="margin-bottom:8px;"></div><div style="display:flex;gap:15px;margin-top:12px;"><div class="skeleton-loader skeleton-line short" style="width:100px;height:14px;"></div><div class="skeleton-loader skeleton-line short" style="width:120px;height:14px;"></div></div></div>`;
+                html += `<div class="fixture-card"><div class="fixture-date-mobile skeleton-loader" style="width:90px;height:13px;border-radius:4px;margin-bottom:12px;"></div><div class="fixture-card-content"><div class="fixture-card-main"><div class="skeleton-loader" style="width:38%;height:13px;border-radius:4px;margin-bottom:10px;"></div><div style="margin-bottom:10px;"><div class="skeleton-loader" style="width:88%;height:15px;border-radius:4px;margin-bottom:6px;"></div><div class="skeleton-loader" style="width:80%;height:15px;border-radius:4px;"></div></div><div style="display:flex;gap:12px;"><div class="skeleton-loader" style="width:65px;height:12px;border-radius:4px;"></div><div class="skeleton-loader" style="width:85px;height:12px;border-radius:4px;"></div></div></div><div class="fixture-date-desktop"><div class="skeleton-loader" style="width:72px;height:13px;border-radius:4px;"></div></div></div></div>`;
             }
             container.innerHTML = html;
         }
@@ -218,7 +218,7 @@
             if (!container) return;
             let html = '';
             for (let i = 0; i < count; i++) {
-                html += `<div class="skeleton-card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;"><div class="skeleton-loader skeleton-line short" style="width:120px;height:16px;"></div><div class="skeleton-loader skeleton-line short" style="width:60px;height:24px;border-radius:12px;"></div></div><div class="skeleton-loader skeleton-line medium" style="margin-bottom:8px;"></div><div class="skeleton-loader skeleton-line long" style="margin-bottom:8px;"></div><div class="skeleton-loader skeleton-line medium" style="width:70%;margin-top:8px;"></div></div>`;
+                html += `<div class="result-card"><div class="fixture-date-mobile skeleton-loader" style="width:90px;height:13px;border-radius:4px;margin-bottom:12px;"></div><div class="fixture-card-content"><div class="fixture-card-main"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div class="skeleton-loader" style="width:24px;height:24px;border-radius:50%;flex-shrink:0;"></div><div class="skeleton-loader" style="width:110px;height:13px;border-radius:4px;"></div><div class="skeleton-loader" style="width:45px;height:20px;border-radius:12px;"></div></div><div style="margin-bottom:8px;"><div class="skeleton-loader" style="width:88%;height:14px;border-radius:4px;margin-bottom:6px;"></div><div class="skeleton-loader" style="width:82%;height:14px;border-radius:4px;"></div></div><div class="skeleton-loader" style="width:62%;height:12px;border-radius:4px;"></div></div><div class="fixture-date-desktop"><div class="skeleton-loader" style="width:72px;height:13px;border-radius:4px;"></div></div></div></div>`;
             }
             container.innerHTML = html;
         }

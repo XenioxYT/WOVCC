@@ -53,6 +53,16 @@ def stripe_webhook():
             pending_id_str = session.get('metadata', {}).get('pending_id')
             user_id_str = session.get('metadata', {}).get('user_id')
             spouse_card_only = session.get('metadata', {}).get('spouse_card_only') == 'true'
+            # Additional card holder details from Stripe session metadata
+            def _meta(key): return session.get('metadata', {}).get(key) or None
+            meta_spouse_card_name     = _meta('spouse_card_name')
+            meta_spouse_card_email    = _meta('spouse_card_email')
+            meta_spouse_card_phone    = _meta('spouse_card_phone')
+            meta_spouse_card_addr1    = _meta('spouse_card_address1')
+            meta_spouse_card_addr2    = _meta('spouse_card_address2')
+            meta_spouse_card_city     = _meta('spouse_card_city')
+            meta_spouse_card_postcode = _meta('spouse_card_postcode')
+            meta_spouse_card_country  = _meta('spouse_card_country')
             customer_details = session.get('customer_details') or {}
             address = customer_details.get('address') or {}
             phone = customer_details.get('phone')
@@ -86,6 +96,15 @@ def stripe_webhook():
 
                     logger.info(f"[WEBHOOK] Setting additional card flag for user {user.email}")
                     user.has_spouse_card = True
+                    # Save all additional card holder details
+                    if meta_spouse_card_name:     user.spouse_card_name = meta_spouse_card_name
+                    if meta_spouse_card_email:    user.spouse_card_email = meta_spouse_card_email
+                    if meta_spouse_card_phone:    user.spouse_card_phone = meta_spouse_card_phone
+                    if meta_spouse_card_addr1:    user.spouse_card_address_line1 = meta_spouse_card_addr1
+                    if meta_spouse_card_addr2:    user.spouse_card_address_line2 = meta_spouse_card_addr2
+                    if meta_spouse_card_city:     user.spouse_card_city = meta_spouse_card_city
+                    if meta_spouse_card_postcode: user.spouse_card_postal_code = meta_spouse_card_postcode
+                    if meta_spouse_card_country:  user.spouse_card_country = meta_spouse_card_country
                     user.updated_at = datetime.now(timezone.utc)
                     db.commit()
                     logger.info(f"[WEBHOOK] Successfully added additional card for {user.email}")
@@ -97,7 +116,9 @@ def stripe_webhook():
                             to_email=user.email,
                             to_name=user.name,
                             amount_paid=amount,
-                            currency=session.get('currency', 'gbp').upper()
+                            currency=session.get('currency', 'gbp').upper(),
+                            spouse_card_name=meta_spouse_card_name,
+                            spouse_card_email=meta_spouse_card_email
                         )
                         
                         if email_sent:
@@ -146,15 +167,24 @@ def stripe_webhook():
                         existing_user.updated_at = now
                         existing_user.has_spouse_card = existing_user.has_spouse_card or pending.include_spouse_card
                         existing_user.stripe_customer_id = session.get('customer')
-                        # Update contact details from Stripe
-                        if phone:
-                            existing_user.phone = phone
-                        if address:
-                            existing_user.address_line1 = address.get('line1')
-                            existing_user.address_line2 = address.get('line2')
-                            existing_user.city = address.get('city')
-                            existing_user.postal_code = address.get('postal_code')
-                            existing_user.country = address.get('country')
+                        # Save all additional card holder details if card was included
+                        if pending.include_spouse_card:
+                            if pending.spouse_card_name:          existing_user.spouse_card_name = pending.spouse_card_name
+                            if pending.spouse_card_email:         existing_user.spouse_card_email = pending.spouse_card_email
+                            if pending.spouse_card_phone:         existing_user.spouse_card_phone = pending.spouse_card_phone
+                            if pending.spouse_card_address_line1: existing_user.spouse_card_address_line1 = pending.spouse_card_address_line1
+                            if pending.spouse_card_address_line2: existing_user.spouse_card_address_line2 = pending.spouse_card_address_line2
+                            if pending.spouse_card_city:          existing_user.spouse_card_city = pending.spouse_card_city
+                            if pending.spouse_card_postal_code:   existing_user.spouse_card_postal_code = pending.spouse_card_postal_code
+                            if pending.spouse_card_country:       existing_user.spouse_card_country = pending.spouse_card_country
+                        # Update contact details from PendingRegistration (collected on signup form)
+                        # Falls back to Stripe customer_details if not set
+                        existing_user.phone = pending.phone or phone
+                        existing_user.address_line1 = pending.address_line1 or address.get('line1')
+                        existing_user.address_line2 = pending.address_line2 or address.get('line2')
+                        existing_user.city = pending.city or address.get('city')
+                        existing_user.postal_code = pending.postal_code or address.get('postal_code')
+                        existing_user.country = pending.country or address.get('country')
                         created_user = existing_user
                         
                         # Subscribe to newsletter if requested and not already subscribed
@@ -178,15 +208,24 @@ def stripe_webhook():
                             is_admin=False,
                             payment_status='active',
                             has_spouse_card=pending.include_spouse_card,
+                            spouse_card_name=pending.spouse_card_name if pending.include_spouse_card else None,
+                            spouse_card_email=pending.spouse_card_email if pending.include_spouse_card else None,
+                            spouse_card_phone=pending.spouse_card_phone if pending.include_spouse_card else None,
+                            spouse_card_address_line1=pending.spouse_card_address_line1 if pending.include_spouse_card else None,
+                            spouse_card_address_line2=pending.spouse_card_address_line2 if pending.include_spouse_card else None,
+                            spouse_card_city=pending.spouse_card_city if pending.include_spouse_card else None,
+                            spouse_card_postal_code=pending.spouse_card_postal_code if pending.include_spouse_card else None,
+                            spouse_card_country=pending.spouse_card_country if pending.include_spouse_card else None,
                             membership_start_date=now,
                             membership_expiry_date=expiry,
                             stripe_customer_id=session.get('customer'),
-                            phone=phone,
-                            address_line1=address.get('line1'),
-                            address_line2=address.get('line2'),
-                            city=address.get('city'),
-                            postal_code=address.get('postal_code'),
-                            country=address.get('country')
+                            # Contact details from signup form, fallback to Stripe
+                            phone=pending.phone or phone,
+                            address_line1=pending.address_line1 or address.get('line1'),
+                            address_line2=pending.address_line2 or address.get('line2'),
+                            city=pending.city or address.get('city'),
+                            postal_code=pending.postal_code or address.get('postal_code'),
+                            country=pending.country or address.get('country')
                         )
                         db.add(new_user)
                         db.flush()  # Flush to get the user ID before committing
@@ -236,7 +275,10 @@ def stripe_webhook():
                             amount_paid=amount,
                             currency=session.get('currency', 'gbp').upper(),
                             has_spouse_card=pending.include_spouse_card,
-                            membership_expiry=expiry_formatted
+                            membership_expiry=expiry_formatted,
+                            spouse_card_name=pending.spouse_card_name if pending.include_spouse_card else None,
+                            spouse_card_email=pending.spouse_card_email if pending.include_spouse_card else None,
+                            newsletter_subscribed=pending.newsletter
                         )
                         
                         if email_sent:

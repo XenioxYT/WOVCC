@@ -32,13 +32,11 @@ including bar discounts and club access.{% endblock %}
     "url": "{{ site_base_url }}/join",
     "priceCurrency": "GBP",
     "price": "15.00",
-    "priceValidUntil": "2025-12-31",
     "availability": "https://schema.org/InStock"
   }
 }
 </script>
 <style>
-  /* Local inline styles for critical functionality */
   .password-requirements {
     max-height: 0;
     overflow: hidden;
@@ -48,28 +46,20 @@ including bar discounts and club access.{% endblock %}
     border-radius: 6px;
     margin-top: 0;
   }
-
   .password-requirements.visible {
     max-height: 100px;
     opacity: 1;
     padding: 10px;
     margin-top: 10px;
   }
-
   .password-req-grid {
     display: flex;
     flex-wrap: wrap;
     gap: 8px 12px;
     font-size: 0.8rem;
   }
-
-  .req-item {
-    color: var(--text-light);
-  }
-
-  .req-item.met {
-    color: #28a745;
-  }
+  .req-item { color: var(--text-light); }
+  .req-item.met { color: #28a745; }
 </style>
 {% endblock %}
 
@@ -88,7 +78,6 @@ including bar discounts and club access.{% endblock %}
 
 <section class="section join-section">
   <div class="container">
-
     <div class="join-layout">
 
       <!-- LEFT COLUMN: Benefits & Value -->
@@ -130,99 +119,330 @@ including bar discounts and club access.{% endblock %}
         </div>
       </div>
 
-      <!-- RIGHT COLUMN: Signup Form -->
+      <!-- RIGHT COLUMN: Multi-Step Signup Wizard -->
       <div class="join-form-area">
         <div class="card form-card">
-          <div class="form-header">
-            <h2>Create Account</h2>
-            <p>It takes less than 2 minutes.</p>
+
+          <!-- Progress Stepper -->
+          <div class="wizard-stepper">
+            <div class="wizard-step active" data-step="1">
+              <div class="step-circle">1</div>
+              <span class="step-label">Account</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="wizard-step" data-step="2">
+              <div class="step-circle">2</div>
+              <span class="step-label">Address</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="wizard-step" data-step="3">
+              <div class="step-circle">3</div>
+              <span class="step-label">Extras</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="wizard-step" data-step="4">
+              <div class="step-circle">4</div>
+              <span class="step-label">Review</span>
+            </div>
           </div>
 
-          <form id="signup-form" class="clean-form">
-            <!-- Personal Info -->
-            <div class="form-section-label">Personal Details</div>
+          <form id="signup-form" class="clean-form" autocomplete="off">
 
-            <div class="form-group">
-              <label for="name">Full Name</label>
-              <input type="text" id="name" class="form-input" placeholder="e.g. Joe Root" required>
-            </div>
+            <!-- ===== STEP 1: Account ===== -->
+            <div class="wizard-panel active" data-panel="1">
+              <div class="panel-header">
+                <h2>Create your account</h2>
+                <p>We just need a few details to get started.</p>
+              </div>
 
-            <div class="form-row">
               <div class="form-group">
-                <label for="email">Email Address</label>
-                <input type="email" id="email" class="form-input" placeholder="you@example.com" required>
+                <label for="name">Full Name</label>
+                <input type="text" id="name" class="form-input" placeholder="e.g. Joe Root" required>
               </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="email">Email Address</label>
+                  <input type="email" id="email" class="form-input" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                  <label for="confirmEmail">Confirm Email</label>
+                  <input type="email" id="confirmEmail" class="form-input" placeholder="Confirm your email" required>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="password">Password</label>
+                  <input type="password" id="password" class="form-input" placeholder="Create password" required>
+                </div>
+                <div class="form-group">
+                  <label for="confirmPassword">Confirm Password</label>
+                  <input type="password" id="confirmPassword" class="form-input" placeholder="Confirm password" required>
+                </div>
+              </div>
+
+              <div id="password-requirements" class="password-requirements">
+                <div class="password-req-grid">
+                  <span id="req-length" class="req-item">8+ chars</span>
+                  <span id="req-uppercase" class="req-item">1 uppercase</span>
+                  <span id="req-number" class="req-item">1 number</span>
+                  <span id="req-special" class="req-item">1 special</span>
+                </div>
+              </div>
+
+              <div class="wizard-nav">
+                <div></div>
+                <button type="button" class="btn btn-primary wizard-next-btn" data-next="2">
+                  Continue <span class="btn-arrow">→</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- ===== STEP 2: Address ===== -->
+            <div class="wizard-panel" data-panel="2">
+              <div class="panel-header">
+                <h2>Your contact details</h2>
+                <p>We'll use this for your membership card delivery.</p>
+              </div>
+
               <div class="form-group">
-                <label for="confirmEmail">Confirm Email</label>
-                <input type="email" id="confirmEmail" class="form-input" placeholder="Confirm your email" required>
+                <label for="phone">Phone Number</label>
+                <input type="tel" id="phone" class="form-input" placeholder="e.g. 07123 456789" required>
               </div>
-            </div>
 
-            <!-- Security -->
-            <div class="form-section-label">Security</div>
-
-            <div class="form-row">
               <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" class="form-input" placeholder="Create password" required>
+                <label for="addressLine1">Address Line 1</label>
+                <input type="text" id="addressLine1" class="form-input" placeholder="House number and street" required>
               </div>
-              <!-- Requirements show here -->
+
               <div class="form-group">
-                <label for="confirmPassword">Confirm Password</label>
-                <input type="password" id="confirmPassword" class="form-input" placeholder="Confirm password" required>
+                <label for="addressLine2">Address Line 2 <span class="optional-hint">(optional)</span></label>
+                <input type="text" id="addressLine2" class="form-input" placeholder="Apartment, suite, etc.">
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="city">Town / City</label>
+                  <input type="text" id="city" class="form-input" placeholder="e.g. Rotherham" required>
+                </div>
+                <div class="form-group">
+                  <label for="postalCode">Postcode</label>
+                  <input type="text" id="postalCode" class="form-input" placeholder="e.g. S66 1AA" required>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="country">Country <span class="optional-hint">(2-letter code)</span></label>
+                <input type="text" id="country" class="form-input" placeholder="GB" maxlength="2" value="GB" style="text-transform:uppercase; max-width: 100px;" required>
+              </div>
+
+              <div class="wizard-nav">
+                <button type="button" class="btn btn-outline wizard-back-btn" data-back="1">
+                  <span class="btn-arrow">←</span> Back
+                </button>
+                <button type="button" class="btn btn-primary wizard-next-btn" data-next="3">
+                  Continue <span class="btn-arrow">→</span>
+                </button>
               </div>
             </div>
 
-            <!-- PW Requirements moved to full width container below row -->
-            <div id="password-requirements" class="password-requirements">
-              <div class="password-req-grid">
-                <span id="req-length" class="req-item">8+ lowercase</span>
-                <span id="req-uppercase" class="req-item">1 uppercase</span>
-                <span id="req-number" class="req-item">1 number</span>
-                <span id="req-special" class="req-item">1 special</span>
+            <!-- ===== STEP 3: Extras ===== -->
+            <div class="wizard-panel" data-panel="3">
+              <div class="panel-header">
+                <h2>Personalise your membership</h2>
+                <p>Optional add-ons and preferences.</p>
+              </div>
+
+              <div class="checkbox-group-styled">
+                <label class="custom-checkbox-container">
+                  <input type="checkbox" id="newsletter" name="newsletter">
+                  <span class="checkmark"></span>
+                  <span class="checkbox-content">
+                    <span class="cb-title">Keep me updated</span>
+                    <span class="cb-desc">Receive club news, event updates, and exclusive offers via email.</span>
+                  </span>
+                </label>
+
+                <label class="custom-checkbox-container highlight-checkbox">
+                  <input type="checkbox" id="spouseCard" name="spouseCard">
+                  <span class="checkmark"></span>
+                  <span class="checkbox-content">
+                    <span class="cb-title">Add Extra Card (+£5)</span>
+                    <span class="cb-desc">Link an additional physical card to your account (e.g. for a partner/spouse).</span>
+                  </span>
+                  <span class="price-tag">+£5</span>
+                </label>
+              </div>
+
+              <!-- Additional Card Holder Details (shown when Extra Card is checked) -->
+              <div id="spouse-card-details" class="wizard-conditional-section" style="display:none;">
+                <div class="conditional-header">
+                  <div class="form-section-label" style="margin: 0;">Additional Card Holder</div>
+                  <label class="same-as-above-toggle">
+                    <input type="checkbox" id="sameAsAbove">
+                    <span>Same as my details</span>
+                  </label>
+                </div>
+
+                <div class="form-group">
+                  <label for="spouseCardName">Full Name</label>
+                  <input type="text" id="spouseCardName" class="form-input" placeholder="e.g. Jane Root">
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="spouseCardEmail">Email Address</label>
+                    <input type="email" id="spouseCardEmail" class="form-input" placeholder="cardholder@example.com">
+                  </div>
+                  <div class="form-group">
+                    <label for="spouseCardPhone">Phone Number</label>
+                    <input type="tel" id="spouseCardPhone" class="form-input" placeholder="e.g. 07123 456789">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="spouseCardAddress1">Address Line 1</label>
+                  <input type="text" id="spouseCardAddress1" class="form-input" placeholder="House number and street">
+                </div>
+                <div class="form-group">
+                  <label for="spouseCardAddress2">Address Line 2 <span class="optional-hint">(optional)</span></label>
+                  <input type="text" id="spouseCardAddress2" class="form-input" placeholder="Apartment, suite, etc.">
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="spouseCardCity">Town / City</label>
+                    <input type="text" id="spouseCardCity" class="form-input" placeholder="e.g. Rotherham">
+                  </div>
+                  <div class="form-group">
+                    <label for="spouseCardPostcode">Postcode</label>
+                    <input type="text" id="spouseCardPostcode" class="form-input" placeholder="e.g. S66 1AA">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="spouseCardCountry">Country <span class="optional-hint">(2-letter code)</span></label>
+                  <input type="text" id="spouseCardCountry" class="form-input" placeholder="GB" maxlength="2" style="text-transform:uppercase; max-width: 100px;">
+                </div>
+              </div>
+
+              <div class="wizard-nav">
+                <button type="button" class="btn btn-outline wizard-back-btn" data-back="2">
+                  <span class="btn-arrow">←</span> Back
+                </button>
+                <button type="button" class="btn btn-primary wizard-next-btn" data-next="4">
+                  Review Order <span class="btn-arrow">→</span>
+                </button>
               </div>
             </div>
 
-            <!-- Preferences -->
-            <div class="form-section-label">Preferences</div>
-
-            <!-- Checkbox Group -->
-            <div class="checkbox-group-styled">
-              <label class="custom-checkbox-container">
-                <input type="checkbox" id="newsletter" name="newsletter">
-                <span class="checkmark"></span>
-                <span class="checkbox-content">
-                  <span class="cb-title">Keep me updated</span>
-                  <span class="cb-desc">Receive club news, event updates, and exclusive offers via email.</span>
-                </span>
-              </label>
-
-              <label class="custom-checkbox-container highlight-checkbox">
-                <input type="checkbox" id="spouseCard" name="spouseCard">
-                <span class="checkmark"></span>
-                <span class="checkbox-content">
-                  <span class="cb-title">Add Extra Card (+£5)</span>
-                  <span class="cb-desc">Link an additional physical card to your account (e.g. for a
-                    partner/spouse).</span>
-                </span>
-                <span class="price-tag">+£5</span>
-              </label>
-            </div>
-
-            <!-- Footer / Total -->
-            <div class="checkout-footer">
-              <div class="terms-text">
-                By clicking continue, you agree to our <a href="/privacy">Privacy Policy</a>.
+            <!-- ===== STEP 4: Review & Pay ===== -->
+            <div class="wizard-panel" data-panel="4">
+              <div class="panel-header">
+                <h2>Review &amp; pay</h2>
+                <p>Check everything looks right before proceeding.</p>
               </div>
 
-              <div class="total-row">
-                <span>Total to Pay:</span>
-                <span id="totalPrice" class="total-amount">£15</span>
+              <div class="review-section">
+                <div class="review-block">
+                  <div class="review-block-header">
+                    <h3>Account</h3>
+                    <button type="button" class="review-edit-btn" data-edit-step="1">Edit</button>
+                  </div>
+                  <div class="review-grid">
+                    <div class="review-item">
+                      <span class="review-label">Name</span>
+                      <span class="review-value" id="review-name"></span>
+                    </div>
+                    <div class="review-item">
+                      <span class="review-label">Email</span>
+                      <span class="review-value" id="review-email"></span>
+                    </div>
+                    <div class="review-item">
+                      <span class="review-label">Password</span>
+                      <span class="review-value" id="review-password"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="review-block">
+                  <div class="review-block-header">
+                    <h3>Contact &amp; Address</h3>
+                    <button type="button" class="review-edit-btn" data-edit-step="2">Edit</button>
+                  </div>
+                  <div class="review-grid">
+                    <div class="review-item">
+                      <span class="review-label">Phone</span>
+                      <span class="review-value" id="review-phone"></span>
+                    </div>
+                    <div class="review-item review-item-full">
+                      <span class="review-label">Address</span>
+                      <span class="review-value" id="review-address"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="review-block" id="review-extras-block">
+                  <div class="review-block-header">
+                    <h3>Preferences</h3>
+                    <button type="button" class="review-edit-btn" data-edit-step="3">Edit</button>
+                  </div>
+                  <div class="review-grid">
+                    <div class="review-item">
+                      <span class="review-label">Newsletter</span>
+                      <span class="review-value" id="review-newsletter"></span>
+                    </div>
+                    <div class="review-item">
+                      <span class="review-label">Extra Card</span>
+                      <span class="review-value" id="review-extracard"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Extra Card Holder review (only shown when card selected) -->
+                <div class="review-block" id="review-spouse-block" style="display:none;">
+                  <div class="review-block-header">
+                    <h3>Extra Card Holder</h3>
+                    <button type="button" class="review-edit-btn" data-edit-step="3">Edit</button>
+                  </div>
+                  <div class="review-grid">
+                    <div class="review-item">
+                      <span class="review-label">Name</span>
+                      <span class="review-value" id="review-spouse-name"></span>
+                    </div>
+                    <div class="review-item">
+                      <span class="review-label">Email</span>
+                      <span class="review-value" id="review-spouse-email"></span>
+                    </div>
+                    <div class="review-item">
+                      <span class="review-label">Phone</span>
+                      <span class="review-value" id="review-spouse-phone"></span>
+                    </div>
+                    <div class="review-item review-item-full">
+                      <span class="review-label">Address</span>
+                      <span class="review-value" id="review-spouse-address"></span>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <button type="submit" class="btn btn-primary btn-block btn-lg">
-                Continue to Payment →
-              </button>
+              <!-- Checkout Footer -->
+              <div class="checkout-footer">
+                <div class="terms-text">
+                  By clicking continue, you agree to our <a href="/privacy">Privacy Policy</a>.
+                </div>
+
+                <div class="total-row">
+                  <span>Total to Pay:</span>
+                  <span id="totalPrice" class="total-amount">£15</span>
+                </div>
+
+                <div class="wizard-nav wizard-nav-final">
+                  <button type="button" class="btn btn-outline wizard-back-btn" data-back="3">
+                    <span class="btn-arrow">←</span> Back
+                  </button>
+                  <button type="submit" class="btn btn-primary btn-lg wizard-submit-btn">
+                    Continue to Payment →
+                  </button>
+                </div>
+              </div>
             </div>
 
           </form>

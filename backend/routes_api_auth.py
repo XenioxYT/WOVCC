@@ -24,6 +24,22 @@ auth_api_bp = Blueprint('auth_api', __name__, url_prefix='/api')
 
 # ----- Authentication API -----
 
+@auth_api_bp.route('/auth/check-email', methods=['POST'])
+def check_email():
+    """Lightweight check whether an email is already registered."""
+    data = request.get_json()
+    email = (data or {}).get('email', '').strip().lower()
+    if not email:
+        return jsonify({'available': False, 'error': 'Email is required'}), 400
+
+    db = next(get_db())
+    try:
+        exists = db.query(User).filter(User.email == email).first() is not None
+        return jsonify({'available': not exists})
+    finally:
+        db.close()
+
+
 @auth_api_bp.route('/auth/pre-register', methods=['POST'])
 def pre_register():
     """Create a pending registration and return a Stripe Checkout session"""
@@ -52,8 +68,29 @@ def pre_register():
                 return jsonify({'success': False, 'error': 'An account with this email already exists'}), 400
 
             logger.info("[PRE-REGISTER] Creating pending registration...")
+
+            # Main member contact details (collected on signup form)
+            def _d(key): return data.get(key, '').strip()
+            member_phone    = _d('phone')
+            member_addr1    = _d('addressLine1')
+            member_addr2    = _d('addressLine2')
+            member_city     = _d('city')
+            member_post     = _d('postalCode')
+            member_country  = _d('country').upper() if _d('country') else ''
+
             # Create pending registration with secure activation token
             include_spouse_card = data.get('includeSpouseCard', False)
+
+            def _sc(key): return data.get(key, '').strip() if include_spouse_card else ''
+            spouse_card_name    = _sc('spouseCardName')
+            spouse_card_email   = _sc('spouseCardEmail')
+            spouse_card_phone   = _sc('spouseCardPhone')
+            spouse_card_addr1   = _sc('spouseCardAddress1')
+            spouse_card_addr2   = _sc('spouseCardAddress2')
+            spouse_card_city    = _sc('spouseCardCity')
+            spouse_card_post    = _sc('spouseCardPostcode')
+            spouse_card_country = _sc('spouseCardCountry').upper() if _sc('spouseCardCountry') else ''
+
             # Generate a cryptographically secure random token (32 bytes = 64 hex chars)
             activation_token = secrets.token_urlsafe(32)
             logger.info(f"[PRE-REGISTER] Generated secure activation token")
@@ -64,7 +101,21 @@ def pre_register():
                 password_hash=hash_password(data['password']),
                 activation_token=activation_token,
                 newsletter=data.get('newsletter', False),
-                include_spouse_card=include_spouse_card
+                phone=member_phone or None,
+                address_line1=member_addr1 or None,
+                address_line2=member_addr2 or None,
+                city=member_city or None,
+                postal_code=member_post or None,
+                country=member_country or None,
+                include_spouse_card=include_spouse_card,
+                spouse_card_name=spouse_card_name or None,
+                spouse_card_email=spouse_card_email or None,
+                spouse_card_phone=spouse_card_phone or None,
+                spouse_card_address_line1=spouse_card_addr1 or None,
+                spouse_card_address_line2=spouse_card_addr2 or None,
+                spouse_card_city=spouse_card_city or None,
+                spouse_card_postal_code=spouse_card_post or None,
+                spouse_card_country=spouse_card_country or None
             )
             db.add(pending)
             db.commit()
@@ -78,7 +129,15 @@ def pre_register():
                 email=data['email'],
                 user_id=None,
                 include_spouse_card=include_spouse_card,
-                activation_token=activation_token
+                activation_token=activation_token,
+                spouse_card_name=spouse_card_name or None,
+                spouse_card_email=spouse_card_email or None,
+                spouse_card_phone=spouse_card_phone or None,
+                spouse_card_address1=spouse_card_addr1 or None,
+                spouse_card_address2=spouse_card_addr2 or None,
+                spouse_card_city=spouse_card_city or None,
+                spouse_card_postcode=spouse_card_post or None,
+                spouse_card_country=spouse_card_country or None
             )
             logger.info(f"[PRE-REGISTER] Stripe session created: {session.id}")
 
@@ -465,6 +524,32 @@ def purchase_spouse_card(user):
     logger.info(f"[SPOUSE-CARD] User {user.id} ({user.email}) requesting additional card purchase")
     
     try:
+        data = request.get_json() or {}
+        def _d(key): return data.get(key, '').strip()
+        spouse_card_name    = _d('spouseCardName')
+        spouse_card_email   = _d('spouseCardEmail')
+        spouse_card_phone   = _d('spouseCardPhone')
+        spouse_card_addr1   = _d('spouseCardAddress1')
+        spouse_card_addr2   = _d('spouseCardAddress2')
+        spouse_card_city    = _d('spouseCardCity')
+        spouse_card_post    = _d('spouseCardPostcode')
+        spouse_card_country = _d('spouseCardCountry').upper()
+
+        if not spouse_card_name:
+            return jsonify({'success': False, 'error': 'Additional card holder\'s name is required'}), 400
+        if not spouse_card_email:
+            return jsonify({'success': False, 'error': 'Additional card holder\'s email address is required'}), 400
+        if not spouse_card_phone:
+            return jsonify({'success': False, 'error': 'Additional card holder\'s phone number is required'}), 400
+        if not spouse_card_addr1:
+            return jsonify({'success': False, 'error': 'Additional card holder\'s address is required'}), 400
+        if not spouse_card_city:
+            return jsonify({'success': False, 'error': 'Additional card holder\'s town/city is required'}), 400
+        if not spouse_card_post:
+            return jsonify({'success': False, 'error': 'Additional card holder\'s postcode is required'}), 400
+        if not spouse_card_country:
+            return jsonify({'success': False, 'error': 'Additional card holder\'s country is required'}), 400
+
         # Check if user already has additional card
         if user.has_spouse_card:
             logger.warning(f"[SPOUSE-CARD] User {user.id} already has additional card")
@@ -486,7 +571,15 @@ def purchase_spouse_card(user):
         session = create_spouse_card_checkout_session(
             customer_id=user.stripe_customer_id,
             email=user.email,
-            user_id=user.id
+            user_id=user.id,
+            spouse_card_name=spouse_card_name,
+            spouse_card_email=spouse_card_email,
+            spouse_card_phone=spouse_card_phone,
+            spouse_card_address1=spouse_card_addr1,
+            spouse_card_address2=spouse_card_addr2,
+            spouse_card_city=spouse_card_city,
+            spouse_card_postcode=spouse_card_post,
+            spouse_card_country=spouse_card_country
         )
         
         logger.info(f"[SPOUSE-CARD] Checkout session created: {session.id}")

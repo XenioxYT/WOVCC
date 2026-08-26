@@ -165,6 +165,16 @@ site_base_url }}{{ upcoming_events[0].image_url }}{% else %}{{ site_base_url }}/
   </div>
 </section>
 
+<section id="events-error" class="events-load-error" role="alert" aria-live="assertive" hidden>
+  <div class="container">
+    <div class="events-load-error-card">
+      <strong>Events are temporarily unavailable.</strong>
+      <span>Please try again in a moment.</span>
+      <button type="button" id="events-retry" class="btn btn-outline">Retry</button>
+    </div>
+  </div>
+</section>
+
 <!-- Happening Today Section (hidden by default) -->
 <section class="section" id="today-section" style="padding-top: 2rem; padding-bottom: 2rem; display: none;">
   <div class="container">

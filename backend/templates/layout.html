@@ -217,7 +217,7 @@
         <span>WOVCC</span>
       </a>
 
-      <ul class="nav-menu" id="nav-menu" role="menubar">
+      <ul class="nav-menu" id="nav-menu">
         <li><a href="/" class="nav-link">Home</a></li>
         <li><a href="/matches" class="nav-link">Matches</a></li>
         <li><a href="/events" class="nav-link">Events</a></li>
@@ -240,7 +240,9 @@
   </nav>
 
   <!-- Page Content -->
-  {% block content %}{% endblock %}
+  <main id="main-content">
+    {% block content %}{% endblock %}
+  </main>
 
   <!-- Newsletter Section -->
   <!-- Sponsors Band -->
@@ -262,19 +264,21 @@
         </span>
         {% endif %}
         {% endfor %}
-        <!-- Duplicate for seamless loop -->
-        {% for sponsor in sponsors %}
-        {% if sponsor.website_url %}
-        <a href="{{ sponsor.website_url }}" target="_blank" rel="noopener noreferrer" class="sponsor-logo-link"
-          title="{{ sponsor.name }}">
-          <img src="{{ sponsor.logo_url }}" alt="{{ sponsor.name }}" class="sponsor-logo" loading="lazy">
-        </a>
-        {% else %}
-        <span class="sponsor-logo-link" style="cursor: default;" title="{{ sponsor.name }}">
-          <img src="{{ sponsor.logo_url }}" alt="{{ sponsor.name }}" class="sponsor-logo" loading="lazy">
-        </span>
-        {% endif %}
-        {% endfor %}
+        <!-- Decorative duplicate for the looping animation. It is removed from the accessibility tree. -->
+        <div class="sponsors-band-clones" aria-hidden="true">
+          {% for sponsor in sponsors %}
+          {% if sponsor.website_url %}
+          <a href="{{ sponsor.website_url }}" target="_blank" rel="noopener noreferrer" tabindex="-1" class="sponsor-logo-link"
+            title="{{ sponsor.name }}">
+            <img src="{{ sponsor.logo_url }}" alt="" class="sponsor-logo" loading="lazy">
+          </a>
+          {% else %}
+          <span class="sponsor-logo-link" style="cursor: default;" title="{{ sponsor.name }}">
+            <img src="{{ sponsor.logo_url }}" alt="" class="sponsor-logo" loading="lazy">
+          </span>
+          {% endif %}
+          {% endfor %}
+        </div>
       </div>
     </div>
   </div>
@@ -286,8 +290,10 @@
         <h2>Want to hear more about us?</h2>
         <p>Stay up to date with match results, club news, events and exclusive member updates delivered straight to your
           inbox.</p>
-        <form class="newsletter-form-main">
-          <input type="email" placeholder="Enter your email address" class="form-input newsletter-input-main" required>
+        <form class="newsletter-form-main" novalidate>
+          <label class="sr-only" for="newsletter-email-main">Email address</label>
+          <input type="email" id="newsletter-email-main" name="email" placeholder="Enter your email address"
+            autocomplete="email" inputmode="email" class="form-input newsletter-input-main" required>
           <button type="submit" class="btn btn-primary">Subscribe</button>
         </form>
       </div>
@@ -312,8 +318,7 @@
         <div class="footer-section">
           <h3>Opening Hours</h3>
           <p style="font-size: 0.95rem; line-height: 1.8;">
-            {{ snippets.get('footer_opening_hours', 'Mon-Thu: 4pm-10pm<br>Tue: 4pm-10:30pm<br>Fri: 4pm-11pm<br>Sat:
-            12pm-11pm<br>Sun: 12pm-10pm') }}
+            {{ snippets.get('footer_opening_hours', 'Mon: 4pm-10pm<br>Tue: 4pm-10:30pm<br>Wed-Thu: 4pm-10pm<br>Fri: 4pm-11pm<br>Sat: 12pm-11pm<br>Sun: 12pm-10pm') }}
           </p>
         </div>
 
@@ -395,7 +400,7 @@
       </div>
 
       <div class="footer-bottom">
-        <p>&copy; 2025 Wickersley Old Village Cricket Club. All rights reserved. | <a href="/privacy"
+        <p>&copy; {{ current_year }} Wickersley Old Village Cricket Club. All rights reserved. | <a href="/privacy"
             style="color: var(--accent-color); text-decoration: underline;">Privacy Policy</a></p>
       </div>
     </div>
@@ -408,7 +413,9 @@
       "apiBase": "{{ app_config.api_base_url }}",
       "siteBase": "{{ app_config.site_base_url }}",
       "isDebug": {{ app_config.is_debug | tojson }},
-      "environment": "{{ app_config.environment }}"
+      "environment": "{{ app_config.environment }}",
+      "timezone": "{{ app_config.timezone }}",
+      "assetVersion": "{{ asset_version }}"
     }
   </script>
   <script src="/scripts/config-loader.js?v={{ asset_version }}"></script>

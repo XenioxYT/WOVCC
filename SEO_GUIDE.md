@@ -115,7 +115,7 @@ Sitemap: https://wickersleycricket.com/sitemap.xml
 
 **SportsClub Organization** - Full business information:
 - Name, alternate names, URL, logo, image
-- Address (59 Northfield Lane, Wickersley, S66 2HL)
+- Address (Northfield Lane, Wickersley, S66 2HL)
 - Coordinates (53.4147, -1.2978)
 - Phone, email
 - Opening hours (all days)

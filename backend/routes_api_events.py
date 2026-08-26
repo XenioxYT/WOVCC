@@ -18,6 +18,7 @@ from slug_utils import generate_event_slug
 from football_image_generator import generate_match_graphic, fetch_team_badge, SPORTSDB_API_BASE, sanitize_filename
 from dateutil.relativedelta import relativedelta
 from sqlalchemy import or_
+from time_utils import local_day_bounds, parse_calendar_datetime
 
 logger = logging.getLogger(__name__)
 events_api_bp = Blueprint('events_api', __name__, url_prefix='/api/events')
@@ -86,41 +87,44 @@ def find_event_by_identifier(db, identifier):
 
 @events_api_bp.route('', methods=['GET'])
 def get_events():
-    """Get all published events (or all for admins)"""
+    """Get published events (or all for admins) with server-side pagination.
+
+    Event.date is a calendar date entered by the club, so today's events are
+    included in ``upcoming`` for the whole Europe/London calendar day.
+    """
     try:
         show_all = request.args.get('show_all', 'false').lower() == 'true'
         filter_type = request.args.get('filter', 'upcoming')
         category = request.args.get('category', None)
         search = request.args.get('search', None)
-        
+        summary = request.args.get('summary', 'false').lower() == 'true'
+
+        try:
+            page = max(1, int(request.args.get('page', 1)))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            per_page = int(request.args.get('per_page', 50))
+        except (TypeError, ValueError):
+            per_page = 50
+        paginate = per_page != 0
+        if paginate:
+            per_page = min(max(1, per_page), 200)
+
         db = next(get_db())
         try:
             query = db.query(Event)
-            
-            # Admin-only: show unpublished events
+
             if show_all:
                 current_user = get_current_user()
                 if not current_user or not current_user.is_admin:
                     query = query.filter(Event.is_published == True)
             else:
                 query = query.filter(Event.is_published == True)
-            
-            # Date filtering
-            now = datetime.now(timezone.utc)
-            if filter_type == 'upcoming':
-                query = query.filter(Event.date >= now)
-                query = query.order_by(Event.date.asc())
-            elif filter_type == 'past':
-                query = query.filter(Event.date < now)
-                query = query.order_by(Event.date.desc())
-            else:  # 'all'
-                query = query.order_by(Event.date.desc())
-            
-            # Category filter
+
             if category and category != 'all':
                 query = query.filter(Event.category == category)
-            
-            # Search
+
             if search:
                 search_term = f"%{search}%"
                 query = query.filter(
@@ -130,25 +134,51 @@ def get_events():
                         Event.long_description.ilike(search_term)
                     )
                 )
-            
-            events = query.all()
-            
-            resp = jsonify({
+
+            today_start, today_end = local_day_bounds()
+            today_count = 0
+            if filter_type == 'upcoming':
+                # Calendar events without a time remain visible as today's
+                # events instead of becoming past at midnight.
+                today_count = query.filter(
+                    Event.date >= today_start,
+                    Event.date < today_end
+                ).count()
+                query = query.filter(Event.date >= today_start).order_by(Event.date.asc())
+            elif filter_type == 'past':
+                query = query.filter(Event.date < today_start).order_by(Event.date.desc())
+            else:
+                query = query.order_by(Event.date.desc())
+
+            total = query.count()
+
+            if paginate:
+                total_pages = max(1, -(-total // per_page))
+                page = min(page, total_pages)
+                events = query.offset((page - 1) * per_page).limit(per_page).all()
+            else:
+                events = query.all()
+                total_pages = 1
+                page = 1
+
+            return jsonify({
                 'success': True,
-                'events': [e.to_dict() for e in events],
-                'count': len(events)
+                'events': [e.to_dict(summary=summary) for e in events],
+                'count': len(events),
+                'total': total,
+                'today_count': today_count,
+                'page': page,
+                'per_page': per_page if paginate else total,
+                'total_pages': total_pages
             })
-            
-            return resp
-            
         finally:
             db.close()
-            
+
     except Exception as e:
         logger.error(f"Error fetching events: {e}")
         return jsonify({
             'success': False,
-            'error': str(e)
+            'error': 'Unable to load events'
         }), 500
 
 
@@ -224,16 +254,10 @@ def create_event(user):
                 'error': 'Missing required fields: title, short_description, long_description, date'
             }), 400
         
-        # Parse date (now expects just a date, not datetime)
+        # Date-only form values are club-local calendar dates. Legacy ISO
+        # datetimes are converted to the configured site timezone.
         try:
-            # Handle both date-only (YYYY-MM-DD) and datetime formats for backward compatibility
-            date_str = data['date']
-            if 'T' in date_str or ' ' in date_str:
-                # Old datetime format
-                event_date = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
-            else:
-                # New date-only format - set time to midnight UTC
-                event_date = datetime.strptime(date_str, '%Y-%m-%d').replace(tzinfo=timezone.utc)
+            event_date = parse_calendar_datetime(data['date'])
         except ValueError as e:
             return jsonify({
                 'success': False,
@@ -264,7 +288,7 @@ def create_event(user):
             
             if is_recurring and data.get('recurrence_end_date'):
                 try:
-                    recurrence_end_date = datetime.fromisoformat(data['recurrence_end_date'].replace('Z', '+00:00'))
+                    recurrence_end_date = parse_calendar_datetime(data['recurrence_end_date'])
                 except (ValueError, TypeError):
                     return jsonify({'success': False, 'error': 'Invalid recurrence_end_date format'}), 400
             
@@ -419,16 +443,9 @@ def update_event(user, event_id):
                 event.long_description = data['long_description']
             if 'date' in data:
                 try:
-                    # Handle both date-only (YYYY-MM-DD) and datetime formats for backward compatibility
-                    date_str = data['date']
-                    if 'T' in date_str or ' ' in date_str:
-                        # Old datetime format
-                        event.date = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
-                    else:
-                        # New date-only format - set time to midnight UTC
-                        event.date = datetime.strptime(date_str, '%Y-%m-%d').replace(tzinfo=timezone.utc)
+                    event.date = parse_calendar_datetime(data['date'])
                 except ValueError:
-                    pass
+                    return jsonify({'success': False, 'error': 'Invalid date format'}), 400
             if 'time' in data:
                 event.time = data['time']
             if 'location' in data:
@@ -448,9 +465,9 @@ def update_event(user, event_id):
                         event.recurrence_pattern = data['recurrence_pattern']
                     if 'recurrence_end_date' in data:
                         try:
-                            event.recurrence_end_date = datetime.fromisoformat(data['recurrence_end_date'].replace('Z', '+00:00'))
+                            event.recurrence_end_date = parse_calendar_datetime(data['recurrence_end_date'])
                         except ValueError:
-                            pass
+                            return jsonify({'success': False, 'error': 'Invalid recurrence_end_date format'}), 400
                     
                     # Delete old recurring instances and regenerate
                     if event.parent_event_id is None:  # Only for parent events

@@ -296,6 +296,72 @@
   </div>
 </section>
 
+<!-- Extra Card Holder Details Modal -->
+<div id="spouse-card-modal" class="modal-overlay" aria-hidden="true">
+  <div class="modal-content" style="max-width: 580px;">
+    <h3 class="modal-title" style="color: var(--primary-color);">Additional Card Holder Details</h3>
+    <p class="modal-text">
+      Please enter the details of the person who will use the additional card.
+    </p>
+    <div style="margin-bottom: 16px;">
+      <label class="custom-checkbox-container" style="margin: 0; padding: 8px 14px; background: var(--secondary-bg); border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; display: inline-flex; align-items: center;">
+        <input type="checkbox" id="modal-same-as-me">
+        <span class="checkmark" style="margin-right: 8px;"></span>
+        <span style="color: var(--text-dark); font-weight: 500; font-size: 0.9rem;">Same as my details</span>
+      </label>
+    </div>
+    <form id="spouse-card-details-form">
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label class="form-label" for="modal-spouse-name">Full Name <span style="color:#dc3545;">*</span></label>
+        <input type="text" id="modal-spouse-name" class="form-input" placeholder="e.g. Jane Smith">
+      </div>
+      <div class="form-grid" style="margin-bottom: 14px;">
+        <div class="form-group">
+          <label class="form-label" for="modal-spouse-email">Email Address <span style="color:#dc3545;">*</span></label>
+          <input type="email" id="modal-spouse-email" class="form-input" placeholder="cardholder@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="modal-spouse-phone">Phone Number <span style="color:#dc3545;">*</span></label>
+          <input type="tel" id="modal-spouse-phone" class="form-input" placeholder="e.g. 07123 456789">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label class="form-label" for="modal-spouse-address1">Address Line 1 <span style="color:#dc3545;">*</span></label>
+        <input type="text" id="modal-spouse-address1" class="form-input" placeholder="House number and street">
+      </div>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label class="form-label" for="modal-spouse-address2">Address Line 2 <span style="color:var(--text-light); font-weight:400;">(optional)</span></label>
+        <input type="text" id="modal-spouse-address2" class="form-input" placeholder="Apartment, suite, etc.">
+      </div>
+      <div class="form-grid" style="margin-bottom: 14px;">
+        <div class="form-group">
+          <label class="form-label" for="modal-spouse-city">Town / City <span style="color:#dc3545;">*</span></label>
+          <input type="text" id="modal-spouse-city" class="form-input" placeholder="e.g. Rotherham">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="modal-spouse-postcode">Postcode <span style="color:#dc3545;">*</span></label>
+          <input type="text" id="modal-spouse-postcode" class="form-input" placeholder="e.g. S66 1AA">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label class="form-label" for="modal-spouse-country">Country <span style="color:#dc3545;">*</span> <span style="color:var(--text-light); font-weight:400;">(2-letter code)</span></label>
+        <input type="text" id="modal-spouse-country" class="form-input" placeholder="GB" maxlength="2" style="text-transform:uppercase; max-width: 80px;">
+      </div>
+      <div id="spouse-modal-error" class="form-message form-error" style="display: none; margin-bottom: 12px;">
+        <p></p>
+      </div>
+    </form>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="cancel-spouse-card-btn">
+        Cancel
+      </button>
+      <button type="button" class="btn btn-primary" id="confirm-spouse-card-btn">
+        Continue to Payment →
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- Account Deletion Confirmation Modal -->
 <div id="delete-account-modal" class="modal-overlay" aria-hidden="true">
   <div class="modal-content">
