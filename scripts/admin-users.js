@@ -247,7 +247,6 @@
                             >
                                 Email ${getSortIndicator('email')}
                             </th>
-                            <th style="padding: 12px; text-align: left; font-weight: 600;">Add. card</th>
                             <th style="padding: 12px; text-align: center; font-weight: 600;">Status</th>
                             <th
                               style="padding: 12px; text-align: center; font-weight: 600; cursor: pointer;"
@@ -355,9 +354,6 @@
         ].filter(Boolean).map(escapeHtml);
         const addressText = safeAddressParts.join(', ');
         const hasContactInfo = Boolean((user.phone && String(user.phone).trim()) || safeAddressParts.length);
-        const cardSummary = user.has_spouse_card
-            ? '<span style="font-size: 0.82rem; color: var(--text-dark);">Additional card</span>'
-            : '<span style="font-size: 0.82rem; color: var(--text-light);">—</span>';
 
         // Additional card details section
         const safeSpouseName = user.spouse_card_name ? escapeHtml(user.spouse_card_name) : '';
@@ -406,7 +402,6 @@
                     ${spouseCardDetailsSection}
                 </td>
                 <td style="padding: 12px;">${safeEmail}</td>
-                <td style="padding: 12px; min-width: 150px;">${cardSummary}</td>
                 <td style="padding: 12px; text-align: center;">
                     ${memberBadge}${adminBadge}${spouseCardBadge}
                     <div style="margin-top: 5px;">
