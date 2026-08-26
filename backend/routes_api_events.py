@@ -7,8 +7,11 @@ from flask import Blueprint, jsonify, request
 import os
 import logging
 import json
+import re
 import requests as http_requests  # Avoid conflict with Flask's request
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from urllib.parse import urlparse
 from openai import OpenAI
 
 from database import get_db, Event, EventInterest
@@ -18,10 +21,140 @@ from slug_utils import generate_event_slug
 from football_image_generator import generate_match_graphic, fetch_team_badge, SPORTSDB_API_BASE, sanitize_filename
 from dateutil.relativedelta import relativedelta
 from sqlalchemy import or_
-from time_utils import local_day_bounds, parse_calendar_datetime
+from event_schema import ATTENDANCE_MODE_VALUES, EVENT_STATUS_VALUES
+from time_utils import calendar_date, local_day_bounds, parse_calendar_datetime, parse_clock_time
 
 logger = logging.getLogger(__name__)
 events_api_bp = Blueprint('events_api', __name__, url_prefix='/api/events')
+
+
+_EVENT_TEXT_LIMITS = {
+    'status_note': 500,
+    'performer_name': 255,
+    'end_time': 50,
+    'offer_currency': 3,
+    'offer_url': 500,
+    'virtual_location_url': 500,
+}
+
+
+def _incoming_or_existing(data, field_name, existing=None, default=None):
+    """Return a submitted field, or the persisted value for partial updates."""
+    if field_name in data:
+        return data.get(field_name)
+    if existing is not None:
+        return getattr(existing, field_name, default)
+    return default
+
+
+def _optional_text(value, field_name):
+    text = ('' if value is None else str(value)).strip()
+    if not text:
+        return None
+    limit = _EVENT_TEXT_LIMITS.get(field_name)
+    if limit and len(text) > limit:
+        raise ValueError(f'{field_name} must be {limit} characters or fewer')
+    return text
+
+
+def _optional_url(value, field_name):
+    url = _optional_text(value, field_name)
+    if not url:
+        return None
+    parsed = urlparse(url)
+    if parsed.scheme not in {'http', 'https'} or not parsed.netloc:
+        raise ValueError(f'{field_name} must be a complete http(s) URL')
+    return url
+
+
+def _optional_calendar_date(value, field_name):
+    if value is None or not str(value).strip():
+        return None
+    try:
+        return value if isinstance(value, datetime) else parse_calendar_datetime(str(value))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f'Invalid {field_name} format') from exc
+
+
+def _optional_offer_price(value):
+    if value is None or not str(value).strip():
+        return None
+    try:
+        price = Decimal(str(value).strip())
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError('offer_price must be a valid non-negative number') from exc
+    if price < 0:
+        raise ValueError('offer_price must be a valid non-negative number')
+    if price.as_tuple().exponent < -2:
+        raise ValueError('offer_price may have no more than two decimal places')
+    return price
+
+
+def _normalise_event_metadata(data, event_date, existing=None):
+    """Validate and normalise lifecycle/admission fields for create or update."""
+    status = (_incoming_or_existing(data, 'event_status', existing, 'scheduled') or 'scheduled').strip().lower()
+    if status not in EVENT_STATUS_VALUES:
+        raise ValueError('event_status must be one of: scheduled, cancelled, postponed, rescheduled, moved_online')
+
+    attendance_mode = (_incoming_or_existing(data, 'attendance_mode', existing, 'offline') or 'offline').strip().lower()
+    if attendance_mode not in ATTENDANCE_MODE_VALUES:
+        raise ValueError('attendance_mode must be one of: offline, online, mixed')
+
+    status_note = _optional_text(_incoming_or_existing(data, 'status_note', existing), 'status_note')
+    performer_name = _optional_text(_incoming_or_existing(data, 'performer_name', existing), 'performer_name')
+    end_date = _optional_calendar_date(_incoming_or_existing(data, 'end_date', existing), 'end_date')
+    end_time_raw = _incoming_or_existing(data, 'end_time', existing)
+    end_time = _optional_text(end_time_raw, 'end_time')
+    if end_time and parse_clock_time(end_time) is None:
+        raise ValueError('end_time must be a valid time such as 19:45')
+
+    start_day = calendar_date(event_date)
+    end_day = calendar_date(end_date)
+    if end_day and start_day and end_day < start_day:
+        raise ValueError('end_date cannot be before the event date')
+
+    start_time = _incoming_or_existing(data, 'time', existing)
+    start_clock = parse_clock_time(start_time)
+    end_clock = parse_clock_time(end_time)
+    if end_day and start_day and end_day == start_day and start_clock and end_clock and end_clock <= start_clock:
+        raise ValueError('end time must be after the event start time')
+
+    offer_price = _optional_offer_price(_incoming_or_existing(data, 'offer_price', existing))
+    if offer_price is None:
+        offer_currency = None
+        offer_url = None
+    else:
+        offer_currency = (_optional_text(
+            _incoming_or_existing(data, 'offer_currency', existing, 'GBP'),
+            'offer_currency'
+        ) or 'GBP').upper()
+        if not re.fullmatch(r'[A-Z]{3}', offer_currency):
+            raise ValueError('offer_currency must be a three-letter currency code')
+        offer_url = _optional_url(_incoming_or_existing(data, 'offer_url', existing), 'offer_url')
+
+    virtual_location_url = _optional_url(
+        _incoming_or_existing(data, 'virtual_location_url', existing),
+        'virtual_location_url'
+    )
+    if attendance_mode in {'online', 'mixed'} and not virtual_location_url:
+        raise ValueError('Online and hybrid events require a virtual_location_url')
+    if status == 'moved_online' and attendance_mode == 'offline':
+        raise ValueError('Moved-online events must use online or mixed attendance')
+    if attendance_mode == 'offline':
+        virtual_location_url = None
+
+    return {
+        'event_status': status,
+        'status_note': status_note,
+        'end_date': end_date,
+        'end_time': end_time,
+        'performer_name': performer_name,
+        'offer_price': offer_price,
+        'offer_currency': offer_currency,
+        'offer_url': offer_url,
+        'attendance_mode': attendance_mode,
+        'virtual_location_url': virtual_location_url,
+    }
 
 
 # ----- Events Helper -----
@@ -51,9 +184,19 @@ def generate_recurring_events(base_event, db):
                 long_description=base_event.long_description,
                 date=current_date,
                 time=base_event.time,
+                end_date=base_event.end_date,
+                end_time=base_event.end_time,
                 image_url=base_event.image_url,
                 location=base_event.location,
                 category=base_event.category,
+                event_status=base_event.event_status,
+                status_note=base_event.status_note,
+                performer_name=base_event.performer_name,
+                offer_price=base_event.offer_price,
+                offer_currency=base_event.offer_currency,
+                offer_url=base_event.offer_url,
+                attendance_mode=base_event.attendance_mode,
+                virtual_location_url=base_event.virtual_location_url,
                 is_recurring=False,  # Generated instances are not recurring themselves
                 recurrence_pattern=None,
                 recurrence_end_date=None,
@@ -263,6 +406,11 @@ def create_event(user):
                 'success': False,
                 'error': f'Invalid date format: {str(e)}'
             }), 400
+
+        try:
+            event_metadata = _normalise_event_metadata(data, event_date)
+        except ValueError as e:
+            return jsonify({'success': False, 'error': str(e)}), 400
         
         # Handle image upload
         image_url = None
@@ -374,6 +522,7 @@ def create_event(user):
                 image_url=image_url,
                 location=data.get('location', None),
                 category=data.get('category', None),
+                **event_metadata,
                 is_football_match=is_football_match,
                 home_team=home_team,
                 away_team=away_team,
@@ -434,6 +583,18 @@ def update_event(user, event_id):
                     'error': 'Event not found'
                 }), 404
             
+            # Parse the candidate schedule and metadata before mutating the row.
+            candidate_date = event.date
+            if 'date' in data:
+                try:
+                    candidate_date = parse_calendar_datetime(data['date'])
+                except ValueError:
+                    return jsonify({'success': False, 'error': 'Invalid date format'}), 400
+            try:
+                event_metadata = _normalise_event_metadata(data, candidate_date, existing=event)
+            except ValueError as e:
+                return jsonify({'success': False, 'error': str(e)}), 400
+
             # Update fields if provided
             if 'title' in data:
                 event.title = data['title']
@@ -442,10 +603,7 @@ def update_event(user, event_id):
             if 'long_description' in data:
                 event.long_description = data['long_description']
             if 'date' in data:
-                try:
-                    event.date = parse_calendar_datetime(data['date'])
-                except ValueError:
-                    return jsonify({'success': False, 'error': 'Invalid date format'}), 400
+                event.date = candidate_date
             if 'time' in data:
                 event.time = data['time']
             if 'location' in data:
@@ -454,6 +612,8 @@ def update_event(user, event_id):
                 event.category = data['category']
             if 'is_published' in data:
                 event.is_published = data['is_published'].lower() == 'true'
+            for field_name, field_value in event_metadata.items():
+                setattr(event, field_name, field_value)
             
             # Handle recurring event updates
             if 'is_recurring' in data:
@@ -593,6 +753,20 @@ def update_event(user, event_id):
                     cascade_fields.append(('location', event.location))
                 if 'category' in data:
                     cascade_fields.append(('category', event.category))
+                for metadata_field in (
+                    'event_status',
+                    'status_note',
+                    'end_date',
+                    'end_time',
+                    'performer_name',
+                    'offer_price',
+                    'offer_currency',
+                    'offer_url',
+                    'attendance_mode',
+                    'virtual_location_url',
+                ):
+                    if metadata_field in data:
+                        cascade_fields.append((metadata_field, getattr(event, metadata_field)))
                 if 'is_published' in data:
                     cascade_fields.append(('is_published', event.is_published))
                 

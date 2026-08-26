@@ -360,6 +360,157 @@
     line-height: 1.6;
   }
 
+  /* Event editor layout */
+  .event-modal-content {
+    max-width: 920px !important;
+  }
+
+  .event-form-intro {
+    margin: -4px 0 24px;
+    color: var(--text-light);
+    line-height: 1.6;
+  }
+
+  .event-form-section {
+    margin-bottom: 22px;
+    padding: 22px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .event-form-section:last-of-type {
+    margin-bottom: 0;
+  }
+
+  .event-form-section--highlight {
+    border-color: rgba(26, 95, 95, 0.25);
+    background: linear-gradient(135deg, rgba(26, 95, 95, 0.04), rgba(255, 255, 255, 0.95));
+  }
+
+  .event-form-section-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .event-form-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--primary-color);
+    color: white;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .event-form-section-header h4 {
+    margin: 0 0 3px;
+    color: var(--text-dark);
+    font-size: 1.05rem;
+  }
+
+  .event-form-section-header p {
+    margin: 0;
+    color: var(--text-light);
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+
+  .event-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 18px;
+  }
+
+  .event-form-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .event-form-grid .form-group {
+    min-width: 0;
+  }
+
+  .event-form-span-2 {
+    grid-column: 1 / -1;
+  }
+
+  .event-form-span-3 {
+    grid-column: 1 / -1;
+  }
+
+  .event-form-help {
+    margin: 7px 0 0;
+    color: var(--text-light);
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+
+  .event-form-callout {
+    margin: 0;
+    padding: 11px 13px;
+    border-left: 3px solid var(--primary-color);
+    border-radius: 6px;
+    background: var(--secondary-bg);
+    color: var(--text-light);
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+
+  .event-form-conditional[hidden] {
+    display: none !important;
+  }
+
+  .event-form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+  }
+
+  .event-form-footer-note {
+    margin: 0;
+    color: var(--text-light);
+    font-size: 0.82rem;
+  }
+
+  @media screen and (max-width: 700px) {
+    .event-form-grid,
+    .event-form-grid--three {
+      grid-template-columns: 1fr;
+    }
+
+    .event-form-span-2,
+    .event-form-span-3 {
+      grid-column: auto;
+    }
+
+    .event-form-section {
+      padding: 17px;
+    }
+
+    .event-form-footer {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .event-form-footer > div {
+      justify-content: stretch !important;
+    }
+
+    .event-form-footer button {
+      flex: 1;
+    }
+  }
+
   .modal-body input[type="checkbox"] {
     width: 20px;
     height: 20px;
@@ -1008,218 +1159,318 @@
 
 <!-- Event Modal -->
 <div id="event-modal" class="modal" style="display: none;">
-  <div class="modal-content" style="max-width: 800px;">
+  <div class="modal-content event-modal-content">
     <div class="modal-header">
-      <h3 id="event-modal-title" style="margin: 0;">Create New Event</h3>
-      <button class="modal-close" data-admin-events-action="close-event-modal">&times;</button>
+      <div>
+        <h3 id="event-modal-title" style="margin: 0;">Create New Event</h3>
+        <p style="margin: 4px 0 0; color: var(--text-light); font-size: 0.82rem;">Add the information visitors need to decide whether to attend.</p>
+      </div>
+      <button class="modal-close" data-admin-events-action="close-event-modal" aria-label="Close event editor">&times;</button>
     </div>
     <div class="modal-body">
       <form id="event-form">
-        <div class="form-group">
-          <label class="form-label" for="event-title">Title *</label>
-          <input type="text" id="event-title" class="form-input" required>
-        </div>
+        <p class="event-form-intro">Fields marked with * are required. Optional event details are only included in public structured data when you provide them.</p>
 
-        <div class="form-group">
-          <label class="form-label" for="event-short-description"
-            style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-            <span>Short Description * (max 255 chars)</span>
-            <button type="button" class="btn btn-outline"
-              style="padding:4px 10px;font-size:0.8rem;display:flex;align-items:center;gap:6px;"
-              data-admin-events-action="ai-generate-short">
-              <svg style="width:14px;height:14px;" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M4 3a1 1 0 011.447-.894l10 5a1 1 0 010 1.788l-10 5A1 1 0 014 14V3z" />
-              </svg>
-              AI Short
-            </button>
-          </label>
-          <textarea id="event-short-description" class="form-input" rows="2" maxlength="255" required></textarea>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="event-long-description"
-            style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-            <span>Long Description * (Markdown supported)</span>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button type="button" class="btn btn-outline"
-                style="padding:4px 10px;font-size:0.8rem;display:flex;align-items:center;gap:6px;"
-                data-admin-events-action="ai-generate-long">
-                <svg style="width:14px;height:14px;" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M4 3a1 1 0 011.447-.894l10 5a1 1 0 010 1.788l-10 5A1 1 0 014 14V3z" />
-                </svg>
-                AI Long
-              </button>
-              <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:0.8rem;"
-                id="markdown-preview-btn" data-admin-events-action="toggle-markdown-preview">
-                Preview
-              </button>
-            </div>
-          </label>
-          <textarea id="event-long-description" class="form-input" rows="6" required></textarea>
-          <div id="markdown-preview"
-            style="margin-top: 10px; padding: 15px; background: var(--secondary-bg); border-radius: 8px; border-left: 3px solid var(--primary-color); display: none; min-height: 50px; line-height: 1.6; color: var(--text-dark);">
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="event-date">Date *</label>
-          <input type="date" id="event-date" class="form-input" required>
-          <p style="margin-top: 8px; font-size: 0.85rem; color: var(--text-light);">
-            Select the date for this event
-          </p>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="event-time">Time (optional)</label>
-          <input type="time" id="event-time" class="form-input" placeholder="e.g., 19:00">
-          <p style="margin-top: 8px; font-size: 0.85rem; color: var(--text-light);">
-            Select the time for this event (leave empty if no specific time)
-          </p>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="event-location">Location (optional)</label>
-          <input type="text" id="event-location" class="form-input" placeholder="Wickersley Old Village Cricket Club">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="event-category">Category (optional)</label>
-          <input type="text" id="event-category" class="form-input"
-            placeholder="e.g., Training, Social, Match Day, Fundraiser">
-        </div>
-
-        <!-- Football Match Section -->
-        <div class="form-group">
-          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-            <input type="checkbox" id="event-is-football-match" data-admin-events-action="toggle-football">
-            <span class="form-label" style="margin: 0;">⚽ Football Match (will auto generate a graphic)</span>
-          </label>
-        </div>
-
-        <div id="football-match-options"
-          style="display: none; padding: 20px; background: linear-gradient(135deg, #141d28 0%, #822a92 100%); border-radius: 8px; margin-bottom: 20px; color: white;">
-
-          <!-- Broadcaster Toggle -->
-          <div
-            style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding: 12px; background: rgba(255,255,255,0.1); border-radius: 8px;">
-            <span id="broadcaster-label-tnt" style="font-weight: 600; font-size: 0.9rem; opacity: 1;">TNT Sports</span>
-            <label class="broadcaster-toggle"
-              style="position: relative; display: inline-block; width: 50px; height: 26px; cursor: pointer;">
-              <input type="checkbox" id="event-broadcaster-toggle" style="opacity: 0; width: 0; height: 0;"
-                data-admin-events-action="toggle-broadcaster">
-              <span class="broadcaster-slider"
-                style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #822a92; transition: 0.3s; border-radius: 26px;"></span>
-            </label>
-            <span id="broadcaster-label-sky" style="font-weight: 600; font-size: 0.9rem; opacity: 0.5;">Sky
-              Sports</span>
-          </div>
-
-          <div id="broadcaster-header" style="display: flex; align-items: center; gap: 8px; margin-bottom: 15px;">
-            <img id="broadcaster-logo" src="/assets/TNT_sports.png" alt="TNT Sports" style="height: 24px;">
-            <span style="font-size: 0.9rem; opacity: 0.9;">Fixture Graphic will be auto-generated</span>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
-            <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label football-label" for="event-home-team" style="color: white;">Home Team *</label>
-              <input type="text" id="event-home-team" class="form-input football-input"
-                placeholder="e.g., Newcastle United"
-                style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); color: white;">
-              <div id="home-team-status" style="font-size: 0.8rem; margin-top: 4px; opacity: 0.8;"></div>
-            </div>
-
-            <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label football-label" for="event-away-team" style="color: white;">Away Team *</label>
-              <input type="text" id="event-away-team" class="form-input football-input" placeholder="e.g., Arsenal"
-                style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); color: white;">
-              <div id="away-team-status" style="font-size: 0.8rem; margin-top: 4px; opacity: 0.8;"></div>
+        <section class="event-form-section">
+          <div class="event-form-section-header">
+            <span class="event-form-step">1</span>
+            <div>
+              <h4>Basics</h4>
+              <p>Give the event a clear name and useful description.</p>
             </div>
           </div>
+          <div class="event-form-grid">
+            <div class="form-group event-form-span-2">
+              <label class="form-label" for="event-title">Title *</label>
+              <input type="text" id="event-title" class="form-input" maxlength="255" required placeholder="e.g. WOVCC Quiz Night">
+            </div>
 
-          <div class="form-group" style="margin-bottom: 0;">
-            <label class="form-label football-label" for="event-football-competition"
-              style="color: white;">Competition</label>
-            <input type="text" id="event-football-competition" class="form-input football-input"
-              placeholder="e.g., FA Cup, Champions League, Premier League"
-              style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); color: white;">
+            <div class="form-group event-form-span-2">
+              <label class="form-label" for="event-short-description" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <span>Short description * <small>(max 255 characters)</small></span>
+                <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:0.8rem;display:flex;align-items:center;gap:6px;" data-admin-events-action="ai-generate-short">
+                  <svg style="width:14px;height:14px;" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3a1 1 0 011.447-.894l10 5a1 1 0 010 1.788l-10 5A1 1 0 014 14V3z" /></svg>
+                  AI Short
+                </button>
+              </label>
+              <textarea id="event-short-description" class="form-input" rows="2" maxlength="255" required placeholder="A concise summary for event cards and search results"></textarea>
+            </div>
+
+            <div class="form-group event-form-span-2">
+              <label class="form-label" for="event-long-description" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <span>Long description * <small>(Markdown supported)</small></span>
+                <span style="display:flex;gap:6px;align-items:center;">
+                  <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:0.8rem;display:flex;align-items:center;gap:6px;" data-admin-events-action="ai-generate-long">
+                    <svg style="width:14px;height:14px;" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3a1 1 0 011.447-.894l10 5a1 1 0 010 1.788l-10 5A1 1 0 014 14V3z" /></svg>
+                    AI Long
+                  </button>
+                  <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:0.8rem;" id="markdown-preview-btn" data-admin-events-action="toggle-markdown-preview">Preview</button>
+                </span>
+              </label>
+              <textarea id="event-long-description" class="form-input" rows="6" required placeholder="Explain what is happening, who it is for and anything visitors should know"></textarea>
+              <div id="markdown-preview" style="margin-top:10px;padding:15px;background:var(--secondary-bg);border-radius:8px;border-left:3px solid var(--primary-color);display:none;min-height:50px;line-height:1.6;color:var(--text-dark);"></div>
+            </div>
           </div>
+        </section>
 
-          <p id="football-note"
-            style="margin-top: 15px; padding: 10px; background: rgba(255,255,255,0.1); border-radius: 6px; font-size: 0.85rem; border-left: 3px solid #ff007f;">
-            <strong>ℹ️ Note:</strong> Team names will be validated when saving. A professional fixture graphic will be
-            auto-generated using the date/time above. You can still upload a custom image to override.
-          </p>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="event-image">Event Image</label>
-          <input type="file" id="event-image" class="form-input" accept="image/png,image/jpeg,image/jpg,image/webp"
-            data-admin-events-file-input="image">
-          <p style="margin-top: 8px; font-size: 0.85rem; color: var(--text-light);">
-            Accepted formats: PNG, JPG, WebP. Max size: 5MB. Image will be auto-resized and optimized.
-          </p>
-          <p id="football-image-note"
-            style="margin-top: 4px; font-size: 0.85rem; color: var(--primary-color); display: none;">
-            ⚽ Leave empty to auto-generate a TNT Sports-style fixture graphic
-          </p>
-          <div id="image-preview-container" style="margin-top: 15px; position: relative; display: none;">
-            <img id="image-preview" src="" alt="Preview"
-              style="max-width: 100%; max-height: 300px; border-radius: 8px; display: block;">
-            <button type="button" data-admin-events-action="remove-image"
-              style="position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.9); border: none; border-radius: 50%; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
-              <svg style="width: 20px; height: 20px; color: var(--accent-color);" fill="currentColor"
-                viewBox="0 0 20 20">
-                <path fill-rule="evenodd"
-                  d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                  clip-rule="evenodd" />
-              </svg>
-            </button>
+        <section class="event-form-section event-form-section--highlight">
+          <div class="event-form-section-header">
+            <span class="event-form-step">2</span>
+            <div>
+              <h4>Schedule</h4>
+              <p>Set the start date and time. Add an end when visitors need to know the full duration.</p>
+            </div>
           </div>
-        </div>
+          <div class="event-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="event-date">Start date *</label>
+              <input type="date" id="event-date" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-time">Start time</label>
+              <input type="time" id="event-time" class="form-input">
+              <p class="event-form-help">Leave blank when the time is not fixed.</p>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-end-date">End date</label>
+              <input type="date" id="event-end-date" class="form-input">
+              <p class="event-form-help">Leave blank for a same-day event.</p>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-end-time">End time</label>
+              <input type="time" id="event-end-time" class="form-input">
+              <p class="event-form-help">An end time uses the start date unless an end date is supplied.</p>
+            </div>
+            <p id="event-schedule-help" class="event-form-callout event-form-span-2">Google receives an end date only when you provide one. No duration will be guessed.</p>
+          </div>
+        </section>
 
-        <div class="form-group">
-          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-            <input type="checkbox" id="event-is-recurring" data-admin-events-action="toggle-recurring">
-            <span class="form-label" style="margin: 0;">Recurring Event</span>
-          </label>
-        </div>
-
-        <div id="recurring-options"
-          style="display: none; padding: 20px; background: var(--secondary-bg); border-radius: 8px; margin-bottom: 20px; border-left: 3px solid var(--primary-color);">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-            <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label" for="event-recurrence-pattern">Recurrence Pattern</label>
-              <select id="event-recurrence-pattern" class="form-input" data-admin-events-action="recurrence-pattern">
-                <option value="daily">Daily</option>
-                <option value="weekly" selected>Weekly</option>
-                <option value="monthly">Monthly</option>
+        <section class="event-form-section">
+          <div class="event-form-section-header">
+            <span class="event-form-step">3</span>
+            <div>
+              <h4>Status and attendance</h4>
+              <p>Keep the public page accurate if plans change, without deleting the event URL.</p>
+            </div>
+          </div>
+          <div class="event-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="event-status">Event status</label>
+              <select id="event-status" class="form-input" data-admin-events-action="event-status">
+                <option value="scheduled">Scheduled</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="postponed">Postponed</option>
+                <option value="rescheduled">Rescheduled</option>
+                <option value="moved_online">Moved online</option>
+              </select>
+              <p class="event-form-help">Use the status that visitors should see today.</p>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-attendance-mode">Attendance</label>
+              <select id="event-attendance-mode" class="form-input" data-admin-events-action="attendance-mode">
+                <option value="offline">In person</option>
+                <option value="online">Online</option>
+                <option value="mixed">In person and online</option>
               </select>
             </div>
-
-            <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label" for="event-recurrence-end-date">Recurrence End Date</label>
-              <input type="date" id="event-recurrence-end-date" class="form-input">
+            <div id="event-status-note-group" class="form-group event-form-span-2 event-form-conditional" hidden>
+              <label class="form-label" for="event-status-note">Status note</label>
+              <textarea id="event-status-note" class="form-input" rows="2" maxlength="500" placeholder="e.g. Postponed due to weather. A new date will be announced soon."></textarea>
+              <p class="event-form-help">This note appears in the public status notice. Keep it clear and brief.</p>
+            </div>
+            <div id="event-virtual-location-group" class="form-group event-form-span-2 event-form-conditional" hidden>
+              <label class="form-label" for="event-virtual-location-url">Virtual event URL</label>
+              <input type="url" id="event-virtual-location-url" class="form-input" maxlength="500" placeholder="https://meet.example.com/event">
+              <p id="event-virtual-location-help" class="event-form-help">Required for online and hybrid events.</p>
             </div>
           </div>
-          <p
-            style="margin-top: 15px; padding: 10px; background: #e7f3ff; border-radius: 6px; font-size: 0.85rem; color: #0c5460; border-left: 3px solid var(--primary-color);">
-            <strong>ℹ️ Note:</strong> The event date above will be used as the starting point. The system will generate
-            all occurrences following the selected pattern until the end date.
-          </p>
-        </div>
+        </section>
 
-        <div class="form-group">
-          <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-            <input type="checkbox" id="event-is-published">
-            <span class="form-label" style="margin: 0;">Publish Event (make visible to public)</span>
+        <section class="event-form-section">
+          <div class="event-form-section-header">
+            <span class="event-form-step">4</span>
+            <div>
+              <h4>Admission and participants</h4>
+              <p>Add ticket information or a performer only when it genuinely applies.</p>
+            </div>
+          </div>
+          <div class="event-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="event-admission-type">Admission</label>
+              <select id="event-admission-type" class="form-input" data-admin-events-action="admission-type">
+                <option value="none">No ticket information</option>
+                <option value="free">Free admission</option>
+                <option value="paid">Paid admission</option>
+              </select>
+              <p class="event-form-help">This controls whether Google receives an Offer.</p>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-performer-name">Performer or act</label>
+              <input type="text" id="event-performer-name" class="form-input" maxlength="255" placeholder="e.g. The Wickersley Band">
+            </div>
+            <div id="event-offer-fields" class="event-form-grid event-form-span-2 event-form-conditional" hidden>
+              <div id="event-offer-price-group" class="form-group">
+                <label class="form-label" for="event-offer-price">Price</label>
+                <input type="number" id="event-offer-price" class="form-input" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+                <p id="event-offer-price-help" class="event-form-help">Use 0.00 for free admission.</p>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="event-offer-currency">Currency</label>
+                <select id="event-offer-currency" class="form-input">
+                  <option value="GBP">GBP (£)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="USD">USD ($)</option>
+                </select>
+              </div>
+              <div class="form-group event-form-span-2">
+                <label class="form-label" for="event-offer-url">Ticket or booking URL</label>
+                <input type="url" id="event-offer-url" class="form-input" maxlength="500" placeholder="https://tickets.example.com/event">
+                <p class="event-form-help">Only add a URL where visitors can actually book or buy.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="event-form-section">
+          <div class="event-form-section-header">
+            <span class="event-form-step">5</span>
+            <div>
+              <h4>Venue and category</h4>
+              <p>Help visitors understand where the event is taking place and what it is about.</p>
+            </div>
+          </div>
+          <div class="event-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="event-location">Physical location</label>
+              <input type="text" id="event-location" class="form-input" maxlength="255" placeholder="Wickersley Old Village Cricket Club">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="event-category">Category</label>
+              <input type="text" id="event-category" class="form-input" maxlength="100" placeholder="e.g. Training, Social, Match Day, Fundraiser">
+            </div>
+          </div>
+        </section>
+
+        <!-- Football Match Section -->
+        <section class="event-form-section event-form-section--football">
+          <div class="event-form-section-header">
+            <span class="event-form-step">6</span>
+            <div>
+              <h4>Football match graphic</h4>
+              <p>Optional. Enabling this validates the teams and can generate the fixture artwork.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+              <input type="checkbox" id="event-is-football-match" data-admin-events-action="toggle-football">
+              <span class="form-label" style="margin:0;">Generate a football fixture graphic</span>
+            </label>
+          </div>
+
+          <div id="football-match-options" style="display:none;padding:20px;background:linear-gradient(135deg,#141d28 0%,#822a92 100%);border-radius:8px;color:white;">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;padding:12px;background:rgba(255,255,255,0.1);border-radius:8px;">
+              <span id="broadcaster-label-tnt" style="font-weight:600;font-size:0.9rem;opacity:1;">TNT Sports</span>
+              <label class="broadcaster-toggle" style="position:relative;display:inline-block;width:50px;height:26px;cursor:pointer;">
+                <input type="checkbox" id="event-broadcaster-toggle" style="opacity:0;width:0;height:0;" data-admin-events-action="toggle-broadcaster">
+                <span class="broadcaster-slider" style="position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background-color:#822a92;transition:0.3s;border-radius:26px;"></span>
+              </label>
+              <span id="broadcaster-label-sky" style="font-weight:600;font-size:0.9rem;opacity:0.5;">Sky Sports</span>
+            </div>
+
+            <div id="broadcaster-header" style="display:flex;align-items:center;gap:8px;margin-bottom:15px;">
+              <img id="broadcaster-logo" src="/assets/TNT_sports.png" alt="TNT Sports" style="height:24px;">
+              <span style="font-size:0.9rem;opacity:0.9;">Fixture graphic will be auto-generated</span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:15px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label football-label" for="event-home-team" style="color:white;">Home team *</label>
+                <input type="text" id="event-home-team" class="form-input football-input" placeholder="e.g. Newcastle United" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.3);color:white;">
+                <div id="home-team-status" style="font-size:0.8rem;margin-top:4px;opacity:0.8;"></div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label football-label" for="event-away-team" style="color:white;">Away team *</label>
+                <input type="text" id="event-away-team" class="form-input football-input" placeholder="e.g. Arsenal" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.3);color:white;">
+                <div id="away-team-status" style="font-size:0.8rem;margin-top:4px;"></div>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label football-label" for="event-football-competition" style="color:white;">Competition</label>
+              <input type="text" id="event-football-competition" class="form-input football-input" placeholder="e.g. FA Cup, Champions League, Premier League" style="background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.3);color:white;">
+            </div>
+            <p id="football-note" style="margin-top:15px;padding:10px;background:rgba(255,255,255,0.1);border-radius:6px;font-size:0.85rem;border-left:3px solid #ff007f;"><strong>Note:</strong> Team names are validated when saving. Uploading a custom image overrides the generated graphic.</p>
+          </div>
+        </section>
+
+        <section class="event-form-section">
+          <div class="event-form-section-header">
+            <span class="event-form-step">7</span>
+            <div>
+              <h4>Media and recurrence</h4>
+              <p>Add an image and choose whether the event repeats.</p>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="event-image">Event image</label>
+            <input type="file" id="event-image" class="form-input" accept="image/png,image/jpeg,image/jpg,image/webp" data-admin-events-file-input="image">
+            <p class="event-form-help">PNG, JPG or WebP, maximum 5MB. Images are resized and optimised automatically.</p>
+            <p id="football-image-note" class="event-form-help" style="color:var(--primary-color);display:none;">Leave empty to auto-generate a TNT Sports-style fixture graphic.</p>
+            <div id="image-preview-container" style="margin-top:15px;position:relative;display:none;">
+              <img id="image-preview" src="" alt="Event image preview" style="max-width:100%;max-height:300px;border-radius:8px;display:block;">
+              <button type="button" data-admin-events-action="remove-image" aria-label="Remove event image" style="position:absolute;top:10px;right:10px;background:rgba(255,255,255,0.9);border:none;border-radius:50%;width:32px;height:32px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.2);">&times;</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+              <input type="checkbox" id="event-is-recurring" data-admin-events-action="toggle-recurring">
+              <span class="form-label" style="margin:0;">Recurring event</span>
+            </label>
+          </div>
+
+          <div id="recurring-options" class="event-form-conditional" hidden style="padding:18px;background:var(--secondary-bg);border-radius:8px;border-left:3px solid var(--primary-color);">
+            <div class="event-form-grid">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="event-recurrence-pattern">Recurrence pattern</label>
+                <select id="event-recurrence-pattern" class="form-input" data-admin-events-action="recurrence-pattern">
+                  <option value="daily">Daily</option>
+                  <option value="weekly" selected>Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" for="event-recurrence-end-date">Recurrence end date</label>
+                <input type="date" id="event-recurrence-end-date" class="form-input">
+              </div>
+            </div>
+            <p class="event-form-help" style="margin-top:15px;">The start date is the first occurrence. The event details above, including status and admission, are copied to generated instances.</p>
+          </div>
+        </section>
+
+        <section class="event-form-section">
+          <div class="event-form-section-header">
+            <span class="event-form-step">8</span>
+            <div>
+              <h4>Publishing</h4>
+              <p>Save as a draft while preparing the event, or make it visible immediately.</p>
+            </div>
+          </div>
+          <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+            <input type="checkbox" id="event-is-published" style="margin-top:3px;">
+            <span>
+              <span class="form-label" style="display:block;margin:0 0 4px;">Publish event</span>
+              <span class="event-form-help">Published events appear on the public Events page and can be indexed by search engines when upcoming.</span>
+            </span>
           </label>
-        </div>
+        </section>
 
-        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
-          <button type="button" class="btn btn-outline" data-admin-events-action="close-event-modal">
-            Cancel
-          </button>
-          <button type="submit" id="event-submit-btn" class="btn btn-primary">Create Event</button>
+        <div class="event-form-footer">
+          <p class="event-form-footer-note">You can edit any of these details later.</p>
+          <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-admin-events-action="close-event-modal">Cancel</button>
+            <button type="submit" id="event-submit-btn" class="btn btn-primary">Create Event</button>
+          </div>
         </div>
       </form>
     </div>

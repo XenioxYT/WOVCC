@@ -72,6 +72,85 @@
     return new Date(year, month - 1, day).toLocaleDateString('en-GB', options);
   }
 
+  const EVENT_STATUS_LABELS = {
+    scheduled: 'Scheduled',
+    cancelled: 'Cancelled',
+    postponed: 'Postponed',
+    rescheduled: 'Rescheduled',
+    moved_online: 'Moved online'
+  };
+
+  const ATTENDANCE_LABELS = {
+    offline: 'In person',
+    online: 'Online',
+    mixed: 'In person and online'
+  };
+
+  function eventStatusLabel(status) {
+    return EVENT_STATUS_LABELS[status] || String(status || 'Scheduled').replace(/_/g, ' ').replace(/\b\w/g, character => character.toUpperCase());
+  }
+
+  function updateDetailMetadata(event) {
+    const status = event.event_status || 'scheduled';
+    const banner = document.getElementById('event-status-banner');
+    if (banner) {
+      banner.className = `event-status-banner event-status-${status}`;
+      banner.hidden = status === 'scheduled';
+      const label = document.getElementById('event-status-label');
+      const note = document.getElementById('event-status-note');
+      if (label) label.textContent = eventStatusLabel(status);
+      if (note) {
+        note.textContent = event.status_note || '';
+        note.hidden = !event.status_note;
+      }
+    }
+
+    const endContainer = document.getElementById('event-end-container');
+    const endDisplay = document.getElementById('event-end-display');
+    const endDate = event.end_date || (event.end_time ? event.date : '');
+    if (endContainer && endDisplay) {
+      const hasEnd = Boolean(endDate || event.end_time);
+      endContainer.hidden = !hasEnd;
+      if (hasEnd) {
+        let text = formatCalendarDate(endDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        if (event.end_time) text += ` at ${event.end_time}`;
+        endDisplay.textContent = text;
+      }
+    }
+
+    const attendanceMode = event.attendance_mode || 'offline';
+    const attendanceContainer = document.getElementById('event-attendance-container');
+    const attendanceDisplay = document.getElementById('event-attendance-display');
+    const virtualLink = document.getElementById('event-virtual-location-link');
+    if (attendanceContainer) attendanceContainer.hidden = attendanceMode === 'offline';
+    if (attendanceDisplay) attendanceDisplay.textContent = ATTENDANCE_LABELS[attendanceMode] || 'In person';
+    if (virtualLink) {
+      const virtualUrl = safeUrl(event.virtual_location_url);
+      virtualLink.hidden = !virtualUrl;
+      if (virtualUrl) virtualLink.href = virtualUrl;
+    }
+
+    const hasOffer = event.offer_price !== null && event.offer_price !== undefined && event.offer_price !== '';
+    const admissionContainer = document.getElementById('event-admission-container');
+    const admissionDisplay = document.getElementById('event-admission-display');
+    const offerLink = document.getElementById('event-offer-link');
+    if (admissionContainer) admissionContainer.hidden = !hasOffer;
+    if (admissionDisplay && hasOffer) {
+      const price = Number(event.offer_price);
+      admissionDisplay.textContent = price === 0 ? 'Free admission' : `${event.offer_currency || 'GBP'} ${price.toFixed(2)}`;
+    }
+    if (offerLink) {
+      const offerUrl = safeUrl(event.offer_url);
+      offerLink.hidden = !offerUrl;
+      if (offerUrl) offerLink.href = offerUrl;
+    }
+
+    const performerContainer = document.getElementById('event-performer-container');
+    const performerDisplay = document.getElementById('event-performer-display');
+    if (performerContainer) performerContainer.hidden = !event.performer_name;
+    if (performerDisplay) performerDisplay.textContent = event.performer_name || '';
+  }
+
   // Event dates are calendar dates in Europe/London, not browser-local instants.
   function isToday(dateString) {
     return getDateKey(dateString) === getTodayKey();
@@ -479,6 +558,10 @@
     const location = escapeHtml(event.location || '');
     const interestedCount = Number(event.interested_count || 0);
     const categoryBadge = category ? `<div class="event-card-category">${category}</div>` : '';
+    const status = event.event_status || 'scheduled';
+    const statusBadge = status !== 'scheduled'
+      ? `<div class="event-card-status event-status-${escapeHtml(status)}">${escapeHtml(eventStatusLabel(status))}</div>`
+      : '';
     const pastStyle = isPast ? 'opacity: 0.85;' : '';
     const dateDisplay = escapeHtml(formatCalendarDate(event.date, {
       day: 'numeric', month: 'short', year: 'numeric'
@@ -506,6 +589,7 @@
         </div>
         <div class="event-card-body">
           ${categoryBadge}
+          ${statusBadge}
           <h3 class="event-card-title">${title}</h3>
           <p class="event-card-description">${shortDescription}</p>
           <div class="event-card-meta">
@@ -762,9 +846,11 @@
       timeContainer.style.display = 'none';
     }
 
+    updateDetailMetadata(event);
+
     // Set location
     const locationContainer = document.getElementById('event-location-container');
-    if (event.location) {
+    if (event.location && (event.attendance_mode || 'offline') !== 'online') {
       document.getElementById('event-location').textContent = event.location;
       locationContainer.style.display = 'block';
 

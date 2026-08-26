@@ -31,37 +31,11 @@
   "description": "Upcoming events and activities at WOVCC in Rotherham",
   "numberOfItems": {{ schema_events|length }},
   "itemListElement": [
-    {% for event in schema_events %}
+    {% for event_schema in schema_events %}
     {
       "@type": "ListItem",
       "position": {{ loop.index }},
-      "item": {
-        "@type": "Event",
-        "name": {{ event.title | tojson }},
-        "description": {{ event.short_description | tojson }},
-        {% if event.start_datetime_iso %}"startDate": {{ event.start_datetime_iso | tojson }},{% endif %}
-        {% if event.image_url %}"image": [{{ (site_base_url ~ event.image_url) | tojson }}],{% else %}"image": [{{ (site_base_url ~ '/assets/social-default.webp') | tojson }}],{% endif %}
-        "url": {{ (site_base_url ~ '/events/' ~ (event.slug if event.slug else event.id)) | tojson }},
-        "location": {
-          "@type": "Place",
-          "name": {{ (event.location or 'Wickersley Old Village Cricket Club') | tojson }},
-          "address": {
-            "@type": "PostalAddress",
-            "streetAddress": "Northfield Lane",
-            "addressLocality": "Wickersley",
-            "addressRegion": "South Yorkshire",
-            "postalCode": "S66 2HL",
-            "addressCountry": "GB"
-          }
-        },
-        "organizer": {
-          "@type": "Organization",
-          "name": "Wickersley Old Village Cricket Club",
-          "url": {{ site_base_url | tojson }}
-        },
-        "eventStatus": "https://schema.org/EventScheduled",
-        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode"
-      }
+      "item": {{ event_schema | tojson }}
     }{% if not loop.last %},{% endif %}
     {% endfor %}
   ]

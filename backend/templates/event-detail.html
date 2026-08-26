@@ -55,38 +55,9 @@
 {% block canonical %}{% if event %}{{ event_url }}{% else %}{{ site_base_url }}/events{% endif %}{% endblock %}
 
 {% block extra_css %}
-{% if event and not event.is_stale and not event.is_past %}
-<!-- Schema.org Event structured data for upcoming Google rich results -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Event",
-  "name": {{ event.title | tojson }},
-  "description": {{ event.short_description | tojson }},
-  "url": {{ event_url | tojson }},
-  {% if event.start_datetime_iso %}"startDate": {{ event.start_datetime_iso | tojson }},{% endif %}
-  "image": [{{ event_image_url | tojson }}],
-  "location": {
-    "@type": "Place",
-    "name": {{ (event.location or 'Wickersley Old Village Cricket Club') | tojson }},
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Northfield Lane",
-      "addressLocality": "Wickersley",
-      "addressRegion": "South Yorkshire",
-      "postalCode": "S66 2HL",
-      "addressCountry": "GB"
-    }
-  },
-  "organizer": {
-    "@type": "Organization",
-    "name": "Wickersley Old Village Cricket Club",
-    "url": {{ site_base_url | tojson }}
-  },
-  "eventStatus": "https://schema.org/EventScheduled",
-  "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode"
-}
-</script>
+{% if event_schema %}
+<!-- Schema.org Event structured data for an upcoming event -->
+<script type="application/ld+json">{{ event_schema | tojson }}</script>
 {% endif %}
 {% endblock %}
 
@@ -128,6 +99,12 @@
 
 <!-- Event Content -->
 <div id="event-content" class="event-detail-page{% if event %} loaded{% endif %}" data-event-id="{{ event.id if event else event_id or '' }}" data-ssr-event="{{ 'true' if event else 'false' }}"{% if not event %} style="display: none;"{% endif %}>
+  {% set status_labels = {'cancelled': 'Cancelled', 'postponed': 'Postponed', 'rescheduled': 'Rescheduled', 'moved_online': 'Moved online'} %}
+  <div id="event-status-banner" class="event-status-banner{% if event and event.event_status %} event-status-{{ event.event_status }}{% endif %}"{% if not event or not event.event_status or event.event_status == 'scheduled' %} hidden{% endif %} role="status">
+    <strong id="event-status-label">{{ status_labels.get(event.event_status, event.event_status|replace('_', ' ')|title) if event else '' }}</strong>
+    <span id="event-status-note">{{ event.status_note if event and event.status_note else '' }}</span>
+  </div>
+
   <!-- Event Details -->
   <section class="section event-detail-section">
     <div class="container">
@@ -195,8 +172,61 @@
               </div>
             </div>
 
+            <!-- End Date & Time -->
+            <div id="event-end-container" class="event-detail-item"{% if not event or not event.end_datetime_iso %} hidden{% endif %}>
+              <div class="event-detail-row">
+                <svg class="event-detail-icon" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd" />
+                </svg>
+                <div>
+                  <div class="event-detail-label">Ends</div>
+                  <div id="event-end-display" class="event-detail-value">{{ event.end_date_display if event else '' }}{% if event and event.end_time %} at {{ event.end_time }}{% endif %}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Attendance -->
+            <div id="event-attendance-container" class="event-detail-item"{% if not event or not event.attendance_mode or event.attendance_mode == 'offline' %} hidden{% endif %}>
+              <div class="event-detail-row">
+                <svg class="event-detail-icon" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M2 5a2 2 0 012-2h12a2 2 0 012 2v7a2 2 0 01-2 2h-3.5l-2.5 3-2.5-3H4a2 2 0 01-2-2V5zm3 1a1 1 0 000 2h10a1 1 0 100-2H5zm0 4a1 1 0 000 2h6a1 1 0 100-2H5z" />
+                </svg>
+                <div>
+                  <div class="event-detail-label">Attendance</div>
+                  <div id="event-attendance-display" class="event-detail-value">{{ {'online': 'Online', 'mixed': 'In person and online'}.get(event.attendance_mode, '') if event else '' }}</div>
+                  <a id="event-virtual-location-link" class="event-detail-link" href="{{ event.virtual_location_url if event and event.virtual_location_url else '#' }}" target="_blank" rel="noopener"{% if not event or not event.virtual_location_url %} hidden{% endif %}>Join online</a>
+                </div>
+              </div>
+            </div>
+
+            <!-- Admission and performer -->
+            <div id="event-admission-container" class="event-detail-item"{% if not event or event.offer_price is none %} hidden{% endif %}>
+              <div class="event-detail-row">
+                <svg class="event-detail-icon" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M4 4a2 2 0 00-2 2v1.5a1.5 1.5 0 000 3V12a2 2 0 002 2h12a2 2 0 002-2v-1.5a1.5 1.5 0 000-3V6a2 2 0 00-2-2H4zm2 2h8a1 1 0 110 2H6a1 1 0 010-2zm0 4h5a1 1 0 110 2H6a1 1 0 110-2z" />
+                </svg>
+                <div>
+                  <div class="event-detail-label">Admission</div>
+                  <div id="event-admission-display" class="event-detail-value">{% if event and event.offer_price is not none %}{% if event.offer_price == 0 %}Free admission{% else %}{{ event.offer_currency or 'GBP' }} {{ '%.2f'|format(event.offer_price) }}{% endif %}{% endif %}</div>
+                  <a id="event-offer-link" class="event-detail-link" href="{{ event.offer_url if event and event.offer_url else '#' }}" target="_blank" rel="noopener"{% if not event or not event.offer_url %} hidden{% endif %}>Tickets or booking</a>
+                </div>
+              </div>
+            </div>
+
+            <div id="event-performer-container" class="event-detail-item"{% if not event or not event.performer_name %} hidden{% endif %}>
+              <div class="event-detail-row">
+                <svg class="event-detail-icon" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M10 2a4 4 0 100 8 4 4 0 000-8zM4 14a6 6 0 0112 0v2H4v-2z" clip-rule="evenodd" />
+                </svg>
+                <div>
+                  <div class="event-detail-label">Featuring</div>
+                  <div id="event-performer-display" class="event-detail-value">{{ event.performer_name if event else '' }}</div>
+                </div>
+              </div>
+            </div>
+
             <!-- Location -->
-            <div id="event-location-container" class="event-detail-item event-location-wrapper"{% if not event or not event.location %} style="display: none;"{% endif %}>
+            <div id="event-location-container" class="event-detail-item event-location-wrapper"{% if not event or not event.location or event.attendance_mode == 'online' %} style="display: none;"{% endif %}>
               <div class="event-detail-row">
                 <svg class="event-detail-icon" fill="currentColor" viewBox="0 0 20 20">
                   <path fill-rule="evenodd"

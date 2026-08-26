@@ -3,7 +3,7 @@ WOVCC Database Models and Connection
 SQLite database for user management
 """
 
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, Numeric
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime
@@ -172,6 +172,18 @@ class Event(Base):
     image_url = Column(String(500), nullable=True)
     location = Column(String(255), nullable=True)
     category = Column(String(100), nullable=True, index=True)
+
+    # Event lifecycle and optional Google Event metadata
+    event_status = Column(String(32), nullable=False, default='scheduled', server_default='scheduled')
+    status_note = Column(String(500), nullable=True)
+    end_date = Column(DateTime, nullable=True)
+    end_time = Column(String(50), nullable=True)
+    performer_name = Column(String(255), nullable=True)
+    offer_price = Column(Numeric(10, 2), nullable=True)
+    offer_currency = Column(String(3), nullable=True)
+    offer_url = Column(String(500), nullable=True)
+    attendance_mode = Column(String(24), nullable=False, default='offline', server_default='offline')
+    virtual_location_url = Column(String(500), nullable=True)
     
     # Football match fields (for TNT Sports-style auto-generated images)
     is_football_match = Column(Boolean, default=False, index=True)
@@ -205,6 +217,11 @@ class Event(Base):
         """Return the event start in the club timezone for structured data."""
         from time_utils import event_start_iso
         return event_start_iso(self.date, self.time)
+
+    def _event_end_iso(self):
+        """Return the optional event end in the club timezone for structured data."""
+        from time_utils import event_end_iso
+        return event_end_iso(self.date, self.end_date, self.end_time)
     
     def to_dict(self, include_sensitive=False, summary=False):
         """Convert event to a public or administrative dictionary.
@@ -220,11 +237,23 @@ class Event(Base):
             'short_description': self.short_description,
             'date': self.date.isoformat() if self.date else None,
             'start_datetime_iso': self._event_start_iso(),
+            'end_datetime_iso': self._event_end_iso(),
             'date_display': self.date.strftime('%A, %d %B %Y') if self.date else None,
             'time': self.time,
+            'end_date': self.end_date.isoformat() if self.end_date else None,
+            'end_date_display': self.end_date.strftime('%A, %d %B %Y') if self.end_date else None,
+            'end_time': self.end_time,
             'image_url': self.image_url,
             'location': self.location,
             'category': self.category,
+            'event_status': self.event_status or 'scheduled',
+            'status_note': self.status_note,
+            'performer_name': self.performer_name,
+            'offer_price': float(self.offer_price) if self.offer_price is not None else None,
+            'offer_currency': self.offer_currency,
+            'offer_url': self.offer_url,
+            'attendance_mode': self.attendance_mode or 'offline',
+            'virtual_location_url': self.virtual_location_url,
             'is_football_match': self.is_football_match,
             'home_team': self.home_team,
             'away_team': self.away_team,

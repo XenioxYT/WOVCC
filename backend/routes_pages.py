@@ -25,6 +25,7 @@ import logging
 import re
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
+from event_schema import build_event_structured_data
 
 logger = logging.getLogger(__name__)
 pages_bp = Blueprint('pages', __name__)
@@ -310,15 +311,20 @@ def events():
     except Exception as e:
         logger.error(f"Error fetching events for SEO: {e}")
 
-    # Combine for schema.org (limited set)
+    # Combine for page-side data, but only upcoming events receive Event JSON-LD.
     all_events = upcoming_events + past_events
+    site_base_url = os.environ.get('SITE_BASE_URL', 'https://wickersleycricket.com').rstrip('/')
+    schema_events = [
+        build_event_structured_data(event, site_base_url, include_context=False)
+        for event in upcoming_events
+    ]
 
     return render_template(
         'events.html',
         upcoming_events=upcoming_events,
         past_events=past_events,
         all_events=all_events,
-        schema_events=upcoming_events,
+        schema_events=schema_events,
         upcoming_count=upcoming_count,
         past_count=past_count
     )
@@ -412,6 +418,10 @@ def _render_event_detail(event, event_id, google_maps_api_key=''):
         and event_day < stale_cutoff
         and (last_changed_day or event_day) < stale_cutoff
     )
+    event_schema = None
+    if not event_data['is_past'] and not event_data['is_stale']:
+        site_base_url = os.environ.get('SITE_BASE_URL', 'https://wickersleycricket.com').rstrip('/')
+        event_schema = build_event_structured_data(event_data, site_base_url)
 
     if not google_maps_api_key:
         google_maps_api_key = os.environ.get('GOOGLE_MAPS_API_KEY', '')
@@ -420,6 +430,7 @@ def _render_event_detail(event, event_id, google_maps_api_key=''):
         'event-detail.html',
         event_id=event_id,
         event=event_data,
+        event_schema=event_schema,
         google_maps_api_key=google_maps_api_key
     )
 

@@ -1109,6 +1109,21 @@
   border: 1px solid rgba(26, 95, 95, 0.1);
 }
 
+.event-card-status {
+  display: inline-block;
+  width: fit-content;
+  margin: -2px 0 12px;
+  padding: 5px 11px;
+  border: 1px solid var(--accent-color);
+  border-radius: 16px;
+  color: var(--accent-color);
+  background: var(--secondary-bg);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.35px;
+  text-transform: uppercase;
+}
+
 .event-card-title {
   font-size: 1.2rem;
   font-weight: 700;
@@ -1285,9 +1300,61 @@
   opacity: 1;
 }
 
+.event-status-banner {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  max-width: 1400px;
+  margin: 24px auto 0;
+  padding: 15px 20px;
+  border: 1px solid var(--border-color);
+  border-left: 5px solid var(--accent-color);
+  border-radius: 10px;
+  background: var(--secondary-bg);
+  color: var(--text-dark);
+  line-height: 1.5;
+}
+
+.event-status-banner[hidden] {
+  display: none;
+}
+
+.event-status-banner strong {
+  color: var(--accent-color);
+  white-space: nowrap;
+}
+
+.event-status-cancelled {
+  border-left-color: var(--accent-color);
+}
+
+.event-status-postponed,
+.event-status-rescheduled {
+  border-left-color: var(--primary-color);
+}
+
+.event-status-moved_online {
+  border-left-color: var(--primary-color);
+}
+
+.event-detail-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--primary-color);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.event-detail-link[hidden] {
+  display: none;
+}
+
 .event-detail-section {
   background-color: var(--secondary-bg);
 }
+
 
 /* Main content card wrapper */
 .event-main-card {

@@ -530,6 +530,89 @@
         container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--accent-color);"><p>${message}</p></div>`;
     }
 
+    function dateInputValue(value) {
+        if (!value) return '';
+        const raw = String(value);
+        const isoDate = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+        if (isoDate) return isoDate[1];
+        const parsed = new Date(raw);
+        return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+    }
+
+    function timeInputValue(value) {
+        const raw = (value || '').trim().toUpperCase();
+        const match = raw.match(/^(\d{1,2}):(\d{2})(?:\s*([AP]M))?$/);
+        if (!match) return '';
+        let hour = Number(match[1]);
+        const minute = Number(match[2]);
+        if (minute > 59) return '';
+        if (match[3]) {
+            if (hour < 1 || hour > 12) return '';
+            if (match[3] === 'AM') hour = hour === 12 ? 0 : hour;
+            else hour = hour === 12 ? 12 : hour + 12;
+        }
+        if (hour > 23) return '';
+        return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    }
+
+    function setConditionalVisibility(element, visible) {
+        if (!element) return;
+        element.hidden = !visible;
+        element.classList.toggle('is-visible', visible);
+    }
+
+    function updateEventMetadataFields() {
+        const status = document.getElementById('event-status')?.value || 'scheduled';
+        const attendanceMode = document.getElementById('event-attendance-mode')?.value || 'offline';
+        const admissionType = document.getElementById('event-admission-type')?.value || 'none';
+        const statusNoteGroup = document.getElementById('event-status-note-group');
+        const virtualGroup = document.getElementById('event-virtual-location-group');
+        const offerFields = document.getElementById('event-offer-fields');
+        const statusNote = document.getElementById('event-status-note');
+        const virtualUrl = document.getElementById('event-virtual-location-url');
+        const price = document.getElementById('event-offer-price');
+        const priceHelp = document.getElementById('event-offer-price-help');
+
+        setConditionalVisibility(statusNoteGroup, status !== 'scheduled');
+        setConditionalVisibility(virtualGroup, attendanceMode !== 'offline');
+        setConditionalVisibility(offerFields, admissionType !== 'none');
+
+        if (statusNote) statusNote.required = false;
+        if (virtualUrl) virtualUrl.required = attendanceMode !== 'offline';
+        if (price) {
+            price.disabled = admissionType === 'free' || admissionType === 'none';
+            price.required = admissionType === 'paid';
+            if (admissionType === 'free') price.value = '0';
+            if (admissionType === 'none') price.value = '';
+        }
+        if (priceHelp) {
+            priceHelp.textContent = admissionType === 'free'
+                ? 'Free admission is sent to Google as a £0.00 offer.'
+                : 'Use a genuine admission price. A ticket URL is optional.';
+        }
+
+        const statusHelp = document.getElementById('event-schedule-help');
+        if (statusHelp) {
+            const messages = {
+                scheduled: 'The event is planned to go ahead as shown.',
+                cancelled: 'The event remains available at its URL, but visitors will see that it is cancelled.',
+                postponed: 'Keep the original date if no replacement is known yet, and explain the change in the status note.',
+                rescheduled: 'Update the start date/time to the replacement schedule and explain the change in the status note.',
+                moved_online: 'Select Online or In person and online, then provide the virtual event URL.'
+            };
+            statusHelp.textContent = messages[status] || messages.scheduled;
+        }
+
+        if (status === 'moved_online' && attendanceMode === 'offline') {
+            const attendance = document.getElementById('event-attendance-mode');
+            if (attendance) {
+                attendance.value = 'online';
+                setConditionalVisibility(virtualGroup, true);
+                if (virtualUrl) virtualUrl.required = true;
+            }
+        }
+    }
+
     function openCreateEventModal() {
         currentEditingEvent = null;
         selectedImage = null;
@@ -537,6 +620,15 @@
         const modal = document.getElementById('event-modal');
         if (!modal) return;
         document.getElementById('event-form').reset();
+        document.getElementById('event-status').value = 'scheduled';
+        document.getElementById('event-attendance-mode').value = 'offline';
+        document.getElementById('event-admission-type').value = 'none';
+        document.getElementById('event-offer-currency').value = 'GBP';
+        setConditionalVisibility(document.getElementById('recurring-options'), false);
+        setConditionalVisibility(document.getElementById('event-status-note-group'), false);
+        setConditionalVisibility(document.getElementById('event-virtual-location-group'), false);
+        setConditionalVisibility(document.getElementById('event-offer-fields'), false);
+        updateEventMetadataFields();
         document.getElementById('event-modal-title').textContent = 'Create New Event';
         document.getElementById('event-submit-btn').textContent = 'Create Event';
         document.getElementById('image-preview-container').style.display = 'none';
@@ -571,17 +663,32 @@
         document.getElementById('event-short-description').value = event.short_description;
         document.getElementById('event-long-description').value = event.long_description;
 
-        // Set date only (not time) - date field expects YYYY-MM-DD format
-        document.getElementById('event-date').value = new Date(event.date).toISOString().slice(0, 10);
+        // Keep calendar dates as entered, without converting through the browser timezone.
+        document.getElementById('event-date').value = dateInputValue(event.date);
+        document.getElementById('event-end-date').value = dateInputValue(event.end_date);
 
-        // Set time if available
-        document.getElementById('event-time').value = event.time || '';
+        document.getElementById('event-time').value = timeInputValue(event.time);
+        document.getElementById('event-end-time').value = timeInputValue(event.end_time);
+
+        document.getElementById('event-status').value = event.event_status || 'scheduled';
+        document.getElementById('event-status-note').value = event.status_note || '';
+        document.getElementById('event-attendance-mode').value = event.attendance_mode || 'offline';
+        document.getElementById('event-virtual-location-url').value = event.virtual_location_url || '';
+        document.getElementById('event-performer-name').value = event.performer_name || '';
+
+        const hasOffer = event.offer_price !== null && event.offer_price !== undefined && event.offer_price !== '';
+        document.getElementById('event-admission-type').value = hasOffer
+            ? (Number(event.offer_price) === 0 ? 'free' : 'paid')
+            : 'none';
+        document.getElementById('event-offer-price').value = hasOffer ? event.offer_price : '';
+        document.getElementById('event-offer-currency').value = event.offer_currency || 'GBP';
+        document.getElementById('event-offer-url').value = event.offer_url || '';
 
         document.getElementById('event-location').value = event.location || '';
         document.getElementById('event-category').value = event.category || '';
         document.getElementById('event-is-recurring').checked = event.is_recurring || false;
         document.getElementById('event-recurrence-pattern').value = event.recurrence_pattern || 'weekly';
-        document.getElementById('event-recurrence-end-date').value = event.recurrence_end_date ? new Date(event.recurrence_end_date).toISOString().slice(0, 10) : '';
+        document.getElementById('event-recurrence-end-date').value = dateInputValue(event.recurrence_end_date);
         document.getElementById('event-is-published').checked = event.is_published || false;
 
         // Football match fields
@@ -608,7 +715,8 @@
         } else {
             document.getElementById('image-preview-container').style.display = 'none';
         }
-        document.getElementById('recurring-options').style.display = event.is_recurring ? 'block' : 'none';
+        setConditionalVisibility(document.getElementById('recurring-options'), !!event.is_recurring);
+        updateEventMetadataFields();
 
         // Hide markdown preview on edit
         const preview = document.getElementById('markdown-preview');
@@ -656,6 +764,45 @@
             }
         }
 
+        const startDate = document.getElementById('event-date').value;
+        const endDate = document.getElementById('event-end-date').value;
+        const startTime = document.getElementById('event-time').value;
+        const endTime = document.getElementById('event-end-time').value;
+        const attendanceMode = document.getElementById('event-attendance-mode').value;
+        const eventStatus = document.getElementById('event-status').value;
+        const virtualLocationUrl = document.getElementById('event-virtual-location-url').value.trim();
+        const admissionType = document.getElementById('event-admission-type').value;
+        const priceInput = document.getElementById('event-offer-price');
+
+        if (endDate && endDate < startDate) {
+            if (typeof showNotification === 'function') showNotification('End date cannot be before the event date', 'error');
+            return;
+        }
+        if (endTime && startTime && (!endDate || endDate === startDate) && endTime <= startTime) {
+            if (typeof showNotification === 'function') showNotification('End time must be after the event start time', 'error');
+            return;
+        }
+        if (attendanceMode !== 'offline' && !virtualLocationUrl) {
+            if (typeof showNotification === 'function') showNotification('Please provide the virtual event URL', 'error');
+            return;
+        }
+        if (eventStatus === 'moved_online' && attendanceMode === 'offline') {
+            if (typeof showNotification === 'function') showNotification('Moved-online events must use online or hybrid attendance', 'error');
+            return;
+        }
+
+        let offerPrice = '';
+        if (admissionType === 'free') {
+            offerPrice = '0';
+        } else if (admissionType === 'paid') {
+            const numericPrice = Number(priceInput.value);
+            if (!priceInput.value.trim() || !Number.isFinite(numericPrice) || numericPrice < 0) {
+                if (typeof showNotification === 'function') showNotification('Please provide a valid non-negative admission price', 'error');
+                return;
+            }
+            offerPrice = priceInput.value;
+        }
+
         const formData = new FormData();
         formData.append('title', document.getElementById('event-title').value);
         formData.append('short_description', document.getElementById('event-short-description').value);
@@ -667,6 +814,16 @@
 
         formData.append('location', document.getElementById('event-location').value);
         formData.append('category', document.getElementById('event-category').value);
+        formData.append('end_date', endDate);
+        formData.append('end_time', endTime);
+        formData.append('event_status', eventStatus);
+        formData.append('status_note', document.getElementById('event-status-note').value);
+        formData.append('performer_name', document.getElementById('event-performer-name').value);
+        formData.append('offer_price', offerPrice);
+        formData.append('offer_currency', document.getElementById('event-offer-currency').value);
+        formData.append('offer_url', document.getElementById('event-offer-url').value);
+        formData.append('attendance_mode', attendanceMode);
+        formData.append('virtual_location_url', virtualLocationUrl);
 
         // Football match fields
         const isFootballMatch = document.getElementById('event-is-football-match').checked;
@@ -860,7 +1017,7 @@
 
     function toggleRecurringOptions() {
         const isRecurring = document.getElementById('event-is-recurring').checked;
-        document.getElementById('recurring-options').style.display = isRecurring ? 'block' : 'none';
+        setConditionalVisibility(document.getElementById('recurring-options'), isRecurring);
     }
 
     function toggleFootballOptions() {
@@ -1178,6 +1335,10 @@
 
         if (target.matches('[data-admin-events-action="recurrence-pattern"]')) {
             handleRecurrencePatternChange();
+        }
+
+        if (target.matches('[data-admin-events-action="event-status"], [data-admin-events-action="attendance-mode"], [data-admin-events-action="admission-type"]')) {
+            updateEventMetadataFields();
         }
     });
 

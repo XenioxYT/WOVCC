@@ -49,6 +49,38 @@ def calendar_date(value: date | datetime | None) -> date | None:
     return value
 
 
+def parse_clock_time(value: str | None) -> time | None:
+    """Parse the time formats historically accepted by Event.time.
+
+    The admin form submits 24-hour ``HH:MM`` values, while legacy rows may
+    contain ``h:mm AM/PM`` text. Return ``None`` for blank or invalid values.
+    """
+    raw_time = (value or "").strip().upper()
+    if not raw_time:
+        return None
+
+    match = re.fullmatch(r"(\d{1,2}):(\d{2})(?:\s*([AP]M))?", raw_time)
+    if not match:
+        return None
+
+    hour = int(match.group(1))
+    minute = int(match.group(2))
+    meridiem = match.group(3)
+    if minute > 59:
+        return None
+    if meridiem:
+        if hour < 1 or hour > 12:
+            return None
+        if meridiem == "AM":
+            hour = 0 if hour == 12 else hour
+        else:
+            hour = 12 if hour == 12 else hour + 12
+    elif hour > 23:
+        return None
+
+    return time(hour, minute)
+
+
 def event_start_iso(event_date: date | datetime | None, event_time: str | None = None) -> str | None:
     """Return an ISO-8601 local start value for event structured data.
 
@@ -61,29 +93,37 @@ def event_start_iso(event_date: date | datetime | None, event_time: str | None =
     if day is None:
         return None
 
-    raw_time = (event_time or "").strip().upper()
-    match = re.fullmatch(r"(\d{1,2}):(\d{2})(?:\s*([AP]M))?", raw_time)
-    if not match:
+    parsed_time = parse_clock_time(event_time)
+    if parsed_time is None:
         return day.isoformat()
 
-    hour = int(match.group(1))
-    minute = int(match.group(2))
-    meridiem = match.group(3)
-    if meridiem:
-        if hour < 1 or hour > 12:
-            return day.isoformat()
-        if meridiem == "AM":
-            hour = 0 if hour == 12 else hour
-        else:
-            hour = 12 if hour == 12 else hour + 12
-    elif hour > 23:
-        return day.isoformat()
-
-    if minute > 59:
-        return day.isoformat()
-
-    local_start = datetime.combine(day, time(hour, minute), tzinfo=SITE_TIMEZONE)
+    local_start = datetime.combine(day, parsed_time, tzinfo=SITE_TIMEZONE)
     return local_start.isoformat(timespec="seconds")
+
+
+def event_end_iso(
+    event_date: date | datetime | None,
+    end_date: date | datetime | None = None,
+    end_time: str | None = None,
+) -> str | None:
+    """Return an ISO-8601 local end value, omitting it when unset.
+
+    An end time without an explicit end date belongs to the event's start
+    calendar day. An end date without a time is emitted as a date-only value,
+    which is preferable to inventing midnight.
+    """
+    day = calendar_date(end_date or event_date)
+    if day is None:
+        return None
+
+    parsed_time = parse_clock_time(end_time)
+    if parsed_time is None:
+        if end_date is None and not (end_time or "").strip():
+            return None
+        return day.isoformat()
+
+    local_end = datetime.combine(day, parsed_time, tzinfo=SITE_TIMEZONE)
+    return local_end.isoformat(timespec="seconds")
 
 
 def parse_calendar_datetime(value: str) -> datetime:
