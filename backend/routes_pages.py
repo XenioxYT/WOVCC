@@ -397,19 +397,20 @@ def event_detail(event_slug):
 
 def _render_event_detail(event, event_id, google_maps_api_key=''):
     """Render event content server-side, then let JavaScript hydrate interactions."""
-    from time_utils import local_day_bounds
+    from time_utils import calendar_date, local_today
 
     event_data = event.to_dict()
     event_data['user_interested'] = False
-    today_start, _today_end = local_day_bounds()
-    stale_cutoff = today_start - timedelta(days=90)
-    event_data['is_past'] = bool(event.date and event.date < today_start)
+    today = local_today()
+    stale_cutoff = today - timedelta(days=90)
+    event_day = calendar_date(event.date)
+    event_data['is_past'] = bool(event_day and event_day < today)
     last_changed = event.updated_at or event.created_at
-    last_changed_date = last_changed.date() if hasattr(last_changed, 'date') else last_changed
+    last_changed_day = calendar_date(last_changed)
     event_data['is_stale'] = bool(
-        event.date
-        and event.date < stale_cutoff
-        and (last_changed_date or event.date) < stale_cutoff
+        event_day
+        and event_day < stale_cutoff
+        and (last_changed_day or event_day) < stale_cutoff
     )
 
     if not google_maps_api_key:
