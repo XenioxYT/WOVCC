@@ -55,8 +55,8 @@
 {% block canonical %}{% if event %}{{ event_url }}{% else %}{{ site_base_url }}/events{% endif %}{% endblock %}
 
 {% block extra_css %}
-{% if event and not event.is_stale %}
-<!-- Schema.org Event structured data for Google rich results -->
+{% if event and not event.is_stale and not event.is_past %}
+<!-- Schema.org Event structured data for upcoming Google rich results -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -83,7 +83,7 @@
     "name": "Wickersley Old Village Cricket Club",
     "url": {{ site_base_url | tojson }}
   },
-  "eventStatus": "https://schema.org/{% if event.is_past %}EventCompleted{% else %}EventScheduled{% endif %}",
+  "eventStatus": "https://schema.org/EventScheduled",
   "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode"
 }
 </script>
