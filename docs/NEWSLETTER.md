@@ -58,8 +58,12 @@ use the local audience.
 domains and explicit no-mail domains are excluded. Temporary DNS failures are
 left unchanged; an absent MX is checked for the standard A/AAAA fallback. Cleanup
 never deletes records, guesses corrected addresses or uses missing opens as
-evidence that a mailbox is bad. The contact list shows exclusion reasons;
-**Export contacts** downloads a CSV including the assigned weekday.
+evidence that a mailbox is bad. Unsubscribed, permanently bounced and invalid
+addresses are removed from the contacts table, search results and CSV exports.
+Their suppression records stay internal so future imports and account changes
+preserve opt-outs and known failures. Contacts awaiting confirmation or review
+remain visible with their status and reason. **Export contacts** downloads the
+remaining contacts with their assigned weekday.
 
 Known SMTP invalid-recipient rejections suppress that contact and let the group
 continue. Authentication, policy and ambiguous transport failures pause for

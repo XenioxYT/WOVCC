@@ -1,4 +1,6 @@
 """Daily cohorts, durable retries, offline migration and honest engagement metrics."""
+import csv
+import io
 import json
 import smtplib
 from datetime import date, datetime, timedelta
@@ -160,6 +162,36 @@ def test_cleanup_preserves_unknown_dns_results_and_excludes_definitive_failures(
         assert db.query(NewsletterSubscriber).count() == 5
         assert db.query(NewsletterSubscriber).filter_by(email='unknown@slow.example.org').one().status == 'active'
         assert db.query(NewsletterSubscriber).filter_by(email='out@example.com').one().status == 'unsubscribed'
+
+
+def test_contacts_and_exports_remove_suppressed_addresses_but_keep_opt_outs(setup):
+    statuses = ('active', 'unsubscribed', 'bounced', 'invalid', 'held', 'pending')
+    with setup.db() as db:
+        for status in statuses:
+            add_subscriber(db, f'{status}@example.com', status)
+        db.commit()
+    expected = {'active@example.com', 'held@example.com', 'pending@example.com'}
+    response = setup.client.get('/api/admin/newsletter/audience', headers=setup.headers)
+    assert response.status_code == 200
+    assert response.json['total'] == 3
+    assert {contact['email'] for contact in response.json['contacts']} == expected
+    for status in ('unsubscribed', 'bounced', 'invalid'):
+        filtered = setup.client.get('/api/admin/newsletter/audience',
+                                    query_string={'status': status}, headers=setup.headers)
+        searched = setup.client.get('/api/admin/newsletter/audience',
+                                    query_string={'q': f'{status}@example.com'}, headers=setup.headers)
+        assert filtered.json['total'] == searched.json['total'] == 0
+    exported = setup.client.get('/api/admin/newsletter/audience/export', headers=setup.headers)
+    assert exported.status_code == 200
+    rows = csv.DictReader(io.StringIO(exported.get_data(as_text=True)))
+    assert {row['Email'] for row in rows} == expected
+    with setup.db() as db:
+        assert {row.status for row in db.query(NewsletterSubscriber)} == set(statuses)
+        audience.set_subscription(db, 'active@example.com', False)
+        db.commit()
+    remaining = setup.client.get('/api/admin/newsletter/audience', headers=setup.headers)
+    assert remaining.json['total'] == 2
+    assert all(contact['email'] != 'active@example.com' for contact in remaining.json['contacts'])
 
 
 def test_final_snapshot_imports_all_audiences_full_fields_reports_and_suppressions(setup):

@@ -542,9 +542,6 @@
     const payload = await api("/audience?" + query.toString());
     const names = {
       active: "Subscribed",
-      unsubscribed: "Unsubscribed",
-      bounced: "Permanent bounce",
-      invalid: "Invalid address",
       held: "Held for review",
       pending: "Awaiting confirmation",
     };

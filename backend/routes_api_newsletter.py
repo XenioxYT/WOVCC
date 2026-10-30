@@ -237,11 +237,17 @@ def get_provider_setup(user):
         return jsonify(success=True, **provider_setup(get_settings(db), reveal_secret=True))
 
 
+def contact_list_query(db):
+    """Keep opt-outs and undeliverable addresses out of browsing and exports."""
+    return db.query(NewsletterSubscriber).filter(
+        NewsletterSubscriber.status.notin_(('unsubscribed', 'bounced', 'invalid')))
+
+
 @newsletter_bp.route('/api/admin/newsletter/audience')
 @require_admin
 def list_audience(user):
     with SessionLocal() as db:
-        query = db.query(NewsletterSubscriber)
+        query = contact_list_query(db)
         status = request.args.get('status', '')
         if status:
             query = query.filter_by(status=status)
@@ -287,7 +293,7 @@ def export_contacts(user):
     with SessionLocal() as db:
         settings = get_settings(db)
         days = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
-        for row in db.query(NewsletterSubscriber).order_by(NewsletterSubscriber.email):
+        for row in contact_list_query(db).order_by(NewsletterSubscriber.email):
             day = days[(settings.send_weekday + row.batch_index) % 7] if row.batch_index is not None else ''
             writer.writerow([safe_cell(value) for value in (row.email, row.name, row.status, row.suppression_reason, day, row.source)])
     return Response(output.getvalue(), mimetype='text/csv', headers={
