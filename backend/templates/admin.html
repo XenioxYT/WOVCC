@@ -2,7 +2,7 @@
 
 {% block title %}Admin Panel | WOVCC{% endblock %}
 
-{% block description %}Admin Panel - Manage live matches, events, users, and site configuration.{% endblock %}
+{% block description %}Admin Panel - Manage events, users, and site configuration.{% endblock %}
 
 {% block robots %}noindex, nofollow{% endblock %}
 
@@ -709,7 +709,6 @@
 
       <nav class="admin-tabs" role="tablist" aria-label="Administration sections" style="margin-bottom: 30px;">
         <button id="dashboard-tab" class="admin-tab active" data-tab="dashboard" role="tab" aria-selected="true" aria-controls="dashboard-tab-content">Dashboard</button>
-        <button id="live-matches-tab" class="admin-tab" data-tab="live-matches" role="tab" aria-selected="false" aria-controls="live-matches-tab-content">Live Matches</button>
         <button id="users-tab" class="admin-tab" data-tab="users" role="tab" aria-selected="false" aria-controls="users-tab-content">User Management</button>
         <button id="events-tab" class="admin-tab" data-tab="events" role="tab" aria-selected="false" aria-controls="events-tab-content">Events</button>
         <button id="newsletter-tab" class="admin-tab" data-tab="newsletter" role="tab" aria-selected="false" aria-controls="newsletter-tab-content">Newsletter</button>
@@ -803,121 +802,6 @@
         </div>
       </div>
 
-      <!-- Live Matches Tab Content -->
-      <div id="live-matches-tab-content" class="tab-content" style="display: none;">
-        <div class="card" style="margin-bottom: 30px;">
-          <div class="card-body">
-            <h3 style="color: var(--primary-color); margin-bottom: 20px;">Live Match Management</h3>
-
-            <!-- Toggle Live Section -->
-            <div style="margin-bottom: 30px; padding: 20px; background-color: var(--secondary-bg); border-radius: 8px;">
-              <div
-                style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;">
-                <div>
-                  <h4 style="margin: 0 0 5px 0; color: var(--text-dark);">Live Section Status</h4>
-                  <p style="margin: 0; color: var(--text-light); font-size: 0.9rem;">
-                    Toggle the live match section visibility on the homepage
-                  </p>
-                </div>
-                <label class="toggle-switch">
-                  <input type="checkbox" id="live-toggle">
-                  <span class="toggle-slider"></span>
-                </label>
-              </div>
-              <div id="live-status-indicator"
-                style="margin-top: 15px; padding: 10px 15px; border-radius: 6px; font-size: 0.9rem; font-weight: 500;">
-                <span id="status-text"></span>
-              </div>
-            </div>
-
-            <!-- Select Match -->
-            <div class="form-group" style="margin-bottom: 25px;">
-              <label class="form-label" for="match-selector">
-                Select Match <span style="color: var(--text-light); font-weight: 400;">(Choose the match currently being
-                  played)</span>
-              </label>
-              <select id="match-selector" class="form-input" style="cursor: pointer;">
-                <option value="">No match selected</option>
-              </select>
-              <div id="selected-match-preview"
-                style="margin-top: 15px; padding: 15px; background-color: var(--secondary-bg); border-radius: 8px; display: none;">
-                <h5 style="margin: 0 0 10px 0; color: var(--primary-color); font-size: 0.95rem;">Selected Match:</h5>
-                <div id="match-preview-content"></div>
-              </div>
-            </div>
-
-            <!-- Live Widget Info -->
-            <div class="form-group" style="margin-bottom: 25px;">
-              <label class="form-label">
-                Live Score Widget <span style="color: var(--text-light); font-weight: 400;">(Automatic)</span>
-              </label>
-              <div
-                style="padding: 15px; background-color: #e7f3ff; border-left: 4px solid var(--primary-color); border-radius: 6px;">
-                <p style="margin: 0 0 10px 0; color: var(--text-dark); font-size: 0.9rem;">
-                  <strong>ℹ️ Play-Cricket Live Scores</strong>
-                </p>
-                <p style="margin: 0; color: var(--text-light); font-size: 0.85rem; line-height: 1.5;">
-                  When you select a match and enable the live section, the Play-Cricket live score widget will
-                  automatically display for the selected team. The widget shows real-time scores and updates
-                  automatically.
-                </p>
-              </div>
-            </div>
-
-            <!-- Optional: External Livestream URL -->
-            <div class="form-group" style="margin-bottom: 25px;">
-              <label class="form-label" for="livestream-url">
-                External Livestream URL <span style="color: var(--text-light); font-weight: 400;">(Optional - YouTube,
-                  etc.)</span>
-              </label>
-              <input type="text" id="livestream-url" class="form-input"
-                placeholder="e.g., https://www.youtube.com/embed/VIDEO_ID">
-              <p style="margin-top: 8px; font-size: 0.85rem; color: var(--text-light);">
-                💡 Optional: Add a YouTube or other video stream URL. Leave blank to show only Play-Cricket scores.
-              </p>
-            </div>
-
-            <!-- Action Buttons -->
-            <div style="display: flex; gap: 15px; flex-wrap: wrap;">
-              <button id="save-config-btn" class="btn btn-primary">
-                Save Configuration
-              </button>
-              <button id="clear-config-btn" class="btn btn-outline">
-                Clear All
-              </button>
-            </div>
-
-            <!-- Last Updated Info -->
-            <div id="last-updated-info"
-              style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color); font-size: 0.9rem; color: var(--text-light); display: none;">
-              <strong>Last Updated:</strong> <span id="last-updated-time"></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Instructions -->
-        <div class="card">
-          <div class="card-body">
-            <h3 style="color: var(--primary-color); margin-bottom: 15px;">Instructions</h3>
-            <ol style="padding-left: 20px; line-height: 1.8; color: var(--text-dark);">
-              <li><strong>Toggle Live Section:</strong> Turn on to show the live match section on the homepage. Turn off
-                to show regular fixtures/results.</li>
-              <li><strong>Select Match:</strong> Choose ONE match for the livestream. All of today's matches will
-                automatically show their live scores via Play-Cricket widgets.</li>
-              <li><strong>External Livestream (Optional):</strong> Add a YouTube or other video stream URL for the
-                selected match. The livestream will display the match name above the video.</li>
-              <li><strong>Save:</strong> Click "Save Configuration" to apply your changes.</li>
-              <li><strong>Clear:</strong> Use "Clear All" to reset the configuration and turn off the live section.</li>
-            </ol>
-            <div
-              style="margin-top: 15px; padding: 15px; background-color: #e7f3ff; border-radius: 8px; color: #0c5460; border-left: 4px solid var(--primary-color);">
-              <strong>ℹ️ How it works:</strong> When live mode is enabled, the system automatically displays
-              Play-Cricket widgets for ALL matches scheduled for today. If you add a livestream URL, it will only show
-              for the match you selected.
-            </div>
-          </div>
-        </div>
-      </div> <!-- End live-matches-tab-content -->
 
       <!-- Users Tab Content -->
       <div id="users-tab-content" class="tab-content" style="display: none;">
@@ -1134,7 +1018,6 @@
                       <li>"How do I create an event?"</li>
                       <li>"How do I edit the homepage text?"</li>
                       <li>"What can I do in the User Management section?"</li>
-                      <li>"How do I show a live match?"</li>
                     </ul>
                   </div>
                 </div>

@@ -325,6 +325,10 @@ class PageTransitions {
             // Fetch new page content
             const html = await this.fetchPage(path);
 
+            // Page-specific stylesheets live in <head>, which updateContent
+            // never swaps; load them first so the new page is never unstyled.
+            await this.loadStylesheets(html);
+
             // Update immediately when the new document is ready. Async page
             // sections have their own skeletons, so a global delay is harmful.
             this.updateContent(html, path);
@@ -534,6 +538,23 @@ class PageTransitions {
                 currentDescription.setAttribute('content', newDescription.getAttribute('content'));
             }
         }
+    }
+
+    loadStylesheets(html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const loaded = new Set(Array.from(
+            document.querySelectorAll('link[rel="stylesheet"]'), link => link.href));
+        const pending = Array.from(doc.head.querySelectorAll('link[rel="stylesheet"][href]'))
+            .map(link => new URL(link.getAttribute('href'), window.location.href).href)
+            .filter(href => !loaded.has(href))
+            .map(href => new Promise(resolve => {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = href;
+                link.onload = link.onerror = resolve;
+                document.head.appendChild(link);
+            }));
+        return Promise.all(pending);
     }
 
     isScriptAlreadyLoaded(src) {

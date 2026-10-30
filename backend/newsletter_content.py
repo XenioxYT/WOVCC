@@ -22,12 +22,25 @@ CSS_SANITIZER = CSSSanitizer(allowed_css_properties=[
     'font-size', 'line-height', 'padding-left',
 ])
 
+# Optional header/sign-off text. A blank value hides that element; a missing key
+# (documents saved before these fields existed) falls back to the default here.
+OPTIONAL_TEXT_FIELDS = (('header_label', 40), ('intro', 200), ('closing_heading', 120),
+                        ('closing_label', 40))
+OPTIONAL_TEXT_DEFAULTS = {
+    'header_label': '',
+    'intro': '',
+    'closing_heading': 'There’s always a place for you at WOVCC.',
+    'closing_label': 'Plan your next visit',
+    'closing_url': '/events',
+}
+
 
 def default_document():
     return {
         'subject': 'This week at WOVCC · {date}',
         'preheader': 'Your weekly round-up of cricket, club events and good company.',
         'title': 'Your week at WOVCC',
+        **OPTIONAL_TEXT_DEFAULTS,
         'layout': 'spotlight',
         'sections': [
             {'id': 'welcome', 'type': 'rich_text', 'title': 'Hello from the clubhouse',
@@ -120,6 +133,16 @@ def validate_document(raw):
                 for key, length in [('subject', 180), ('preheader', 250), ('title', 120)]}
     if not document['subject'] or not document['title']:
         raise ValueError('Give the newsletter a subject and a title.')
+    labels = {'header_label': 'Header label', 'intro': 'Introduction',
+              'closing_heading': 'Closing message', 'closing_label': 'Button text'}
+    for key, length in OPTIONAL_TEXT_FIELDS:
+        document[key] = clean_text(raw.get(key, OPTIONAL_TEXT_DEFAULTS[key]), length, labels[key])
+    closing_url = raw.get('closing_url', OPTIONAL_TEXT_DEFAULTS['closing_url'])
+    if not isinstance(closing_url, str) or len(closing_url) > 500:
+        raise ValueError('Button link must be at most 500 characters.')
+    document['closing_url'] = closing_url.strip()
+    if document['closing_url'] and not safe_url(document['closing_url']):
+        raise ValueError('Use a web address or a page on this site for the button link.')
     if raw.get('layout') not in LAYOUTS:
         raise ValueError('Choose a valid newsletter layout.')
     document['layout'] = raw['layout']

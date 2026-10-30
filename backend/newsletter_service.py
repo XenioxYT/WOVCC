@@ -30,8 +30,8 @@ from database import (SessionLocal, engine, EmailSendLog, Event, ScrapedData,
                       NewsletterCampaign, NewsletterDelivery, NewsletterSettings,
                       NewsletterSubscriber)
 from email_config import EmailConfig, SITE_BASE_URL, render_email_template
-from newsletter_content import (UNSUBSCRIBE_PLACEHOLDER, default_document,
-                                safe_url, validate_document)
+from newsletter_content import (OPTIONAL_TEXT_DEFAULTS, UNSUBSCRIBE_PLACEHOLDER,
+                                default_document, safe_url, validate_document)
 from newsletter_audience import suppress_subscriber, assign_batch_groups
 from time_utils import SITE_TIMEZONE, SITE_TIMEZONE_NAME
 
@@ -69,7 +69,9 @@ def get_settings(db):
 
 
 def settings_dict(settings):
-    return {'document': json.loads(settings.document), 'enabled': settings.enabled,
+    # Older saved designs predate the optional header/sign-off fields.
+    document = {**OPTIONAL_TEXT_DEFAULTS, **json.loads(settings.document)}
+    return {'document': document, 'enabled': settings.enabled,
             'send_weekday': settings.send_weekday, 'send_time': settings.send_time,
             'daily_limit': settings.daily_limit, 'daily_reserve': settings.daily_reserve,
             'batch_mode': settings.batch_mode, 'tracking_enabled': settings.tracking_enabled,
@@ -235,6 +237,7 @@ def render_newsletter(db, document, edition_date, *, free_plan=True):
         edition_date=edition_date.strftime('%A %d %B %Y'),
         unsubscribe_url=UNSUBSCRIBE_PLACEHOLDER, free_plan=free_plan,
         logo_url=email_image_url('/assets/logo.webp'),
+        closing_url=safe_url(document['closing_url']),
     )
     soup = BeautifulSoup(html, 'html.parser')
     for element in soup(['style', 'head']):

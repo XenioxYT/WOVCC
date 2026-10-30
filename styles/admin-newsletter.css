@@ -32,7 +32,7 @@
   border-radius: 16px;
   border-bottom: 4px solid var(--accent-color);
   color: white;
-  padding: 32px;
+  padding: 26px 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -40,7 +40,7 @@
 }
 .nl-masthead .nl-eyebrow {
   color: #ddbb95;
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 2.5px;
   font-weight: 600;
   margin-bottom: 7px;
@@ -55,7 +55,7 @@
 }
 .nl-masthead p {
   color: #c7dbd2;
-  font-size: 12px;
+  font-size: 14px;
 }
 .nl-gold-dot {
   color: #d4a574;
@@ -68,7 +68,7 @@
   gap: 10px;
 }
 .nl-save-state {
-  font-size: 10px;
+  font-size: 13px;
   color: #d1e3da;
 }
 .nl-button {
@@ -79,7 +79,7 @@
   min-height: 40px;
   padding: 10px 17px;
   border-radius: 7px;
-  font-size: 12px !important;
+  font-size: 14px !important;
   font-weight: 600 !important;
   border: 1px solid transparent;
   transition:
@@ -126,7 +126,7 @@
 }
 .nl-label {
   display: block;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.2px;
   color: #7a8b80;
@@ -139,12 +139,12 @@
   margin: 6px 0 2px;
 }
 .nl-overview strong small {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 400;
   letter-spacing: 0;
 }
 .nl-overview > div > span:last-child {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--nl-muted);
 }
 .nl-notice {
@@ -152,7 +152,7 @@
   border: 1px solid #e8d5b6;
   background: #fcf8f0;
   color: #806039;
-  font-size: 12px;
+  font-size: 14px;
   border-radius: 9px;
   line-height: 1.8;
   margin-bottom: 20px;
@@ -172,7 +172,7 @@
   border-bottom: 2px solid transparent;
   padding: 0 0 13px;
   color: #718279;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
 }
 .nl-workspace-tabs button.is-active {
@@ -201,7 +201,7 @@
 .nl-card h3,
 .nl-send-card h3 {
   color: var(--nl-ink);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   margin: 0;
   line-height: 1.5;
@@ -220,7 +220,7 @@
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  font-size: 10px;
+  font-size: 13px;
   border: 1px solid #d7e3da;
   background: #f2f6f2;
   color: #477462;
@@ -228,7 +228,7 @@
   font-weight: 600;
 }
 .nl-card-heading p {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--nl-muted);
   margin-top: 3px;
 }
@@ -236,7 +236,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   color: #496155;
   margin: 14px 0 0;
@@ -253,7 +253,7 @@
   color: #233e33;
   padding: 10px 11px;
   min-height: 40px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .nl-field input::placeholder {
   color: #a0aca4;
@@ -264,7 +264,7 @@
   border-color: #4b8a70;
 }
 .nl-hint {
-  font-size: 10px;
+  font-size: 13px;
   color: var(--nl-muted);
   line-height: 1.8;
   margin-top: 9px;
@@ -304,11 +304,11 @@
 }
 .nl-layout-option strong {
   color: #345342;
-  font-size: 11px;
+  font-size: 13px;
   margin-top: 8px;
 }
 .nl-layout-option small {
-  font-size: 8px;
+  font-size: 11px;
   color: #8a9a8f;
   margin-top: 3px;
 }
@@ -389,12 +389,12 @@
   padding: 8px;
 }
 .nl-section-number {
-  font-size: 10px;
+  font-size: 13px;
   color: #83998b;
   width: 18px;
 }
 .nl-section-select strong {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -402,7 +402,7 @@
   display: block;
 }
 .nl-section-select small {
-  font-size: 9px;
+  font-size: 12px;
   color: #819286;
   display: block;
   margin-top: 1px;
@@ -419,7 +419,7 @@
   border: 0;
   color: #7a8d7f;
   border-radius: 5px;
-  font-size: 14px;
+  font-size: 16px;
 }
 .nl-icon-button:hover {
   background: #e0e9e0;
@@ -431,12 +431,12 @@
   margin-top: 12px;
 }
 .nl-add-section select {
-  font-size: 11px;
+  font-size: 13px;
   flex: 1;
 }
 .nl-add-section .nl-button {
   padding: 9px 10px;
-  font-size: 11px !important;
+  font-size: 13px !important;
   flex-shrink: 0;
 }
 .nl-section-editor {
@@ -455,7 +455,7 @@
   gap: 7px;
   align-items: center;
   color: #65816d;
-  font-size: 10px;
+  font-size: 13px;
 }
 .nl-check input,
 .nl-schedule-toggle input {
@@ -471,7 +471,7 @@
   border-color: #dce5de;
   border-radius: 0 0 6px 6px;
   font-family: var(--font-family);
-  font-size: 12px;
+  font-size: 14px;
 }
 .nl-section-editor .ql-editor {
   min-height: 200px;
@@ -488,7 +488,7 @@
   margin-right: 8px;
 }
 .nl-section-editor .ql-snow .ql-picker {
-  font-size: 11px;
+  font-size: 13px;
 }
 .nl-section-editor .ql-editor img {
   cursor: pointer;
@@ -509,7 +509,7 @@
   padding: 14px;
   background: #f2f6f2;
   color: #6a7e6d;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.9;
 }
 .nl-upload-area {
@@ -530,10 +530,10 @@
   line-height: 1.2;
 }
 .nl-upload-area strong {
-  font-size: 12px;
+  font-size: 14px;
 }
 .nl-upload-area small {
-  font-size: 9px;
+  font-size: 12px;
   color: #86988a;
 }
 .nl-feature-image {
@@ -546,7 +546,7 @@
 }
 .nl-preview-column {
   position: sticky;
-  top: 20px;
+  top: 96px;
   min-width: 0;
 }
 .nl-preview-card {
@@ -567,7 +567,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
   color: #748776;
@@ -591,7 +591,7 @@
   background: transparent;
   padding: 5px 8px;
   color: #7b8a7a;
-  font-size: 9px;
+  font-size: 12px;
   border-radius: 3px;
 }
 .nl-device-controls button.is-active {
@@ -613,22 +613,22 @@
 }
 .nl-preview-envelope > div > span {
   color: #97a28f;
-  font-size: 9px;
+  font-size: 12px;
 }
 .nl-preview-envelope strong {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   color: #466045;
 }
 .nl-preview-envelope label {
-  font-size: 9px;
+  font-size: 12px;
   display: flex;
   gap: 12px;
   align-items: center;
   color: #97a28f;
 }
 .nl-preview-envelope input {
-  font-size: 10px;
+  font-size: 13px;
   border: 1px solid #dfe7dd;
   background: #fff;
   border-radius: 4px;
@@ -638,7 +638,7 @@
 .nl-preview-surface {
   background: #e4ebe5;
   padding: 10px;
-  height: 820px;
+  height: max(440px, calc(100vh - 440px));
   overflow: hidden;
 }
 .nl-preview-surface iframe {
@@ -655,7 +655,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 9px;
+  font-size: 12px;
   color: #8a9a84;
   align-items: center;
 }
@@ -663,7 +663,7 @@
   border: 0;
   background: transparent;
   color: #48733e;
-  font-size: 10px;
+  font-size: 13px;
 }
 .nl-send-card {
   margin-top: 16px;
@@ -680,7 +680,7 @@
   grid-column: 1 / -1;
 }
 .nl-send-card p {
-  font-size: 10px;
+  font-size: 13px;
   color: #86977d;
   line-height: 1.8;
   margin: 4px 0 8px;
@@ -713,11 +713,11 @@
 }
 .nl-schedule-toggle strong {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
 }
 .nl-schedule-toggle small {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.8;
   color: #81937a;
   margin-top: 5px;
@@ -736,12 +736,12 @@
   letter-spacing: -1px;
 }
 .nl-audience-breakdown span {
-  font-size: 9px;
+  font-size: 12px;
   color: #91a087;
 }
 .nl-text-link {
   color: #1a5f5f;
-  font-size: 11px;
+  font-size: 13px;
   display: inline-block;
   margin-top: 14px;
 }
@@ -765,16 +765,16 @@
   padding-top: 18px;
 }
 .nl-history-entry h4 {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   margin-bottom: 5px;
 }
 .nl-history-entry p {
-  font-size: 10px;
+  font-size: 13px;
   color: #8c9c82;
 }
 .nl-status {
-  font-size: 10px;
+  font-size: 13px;
   color: #526f45;
   padding: 5px 10px;
   border-radius: 30px;
@@ -794,7 +794,7 @@
 .nl-feedback {
   border-radius: 7px;
   padding: 12px 16px;
-  font-size: 12px;
+  font-size: 14px;
   margin-top: 15px;
   background: #e9f3e6;
   color: #41643b;
@@ -859,7 +859,7 @@
     overflow-x: auto;
   }
   .nl-workspace-tabs button {
-    font-size: 10px;
+    font-size: 13px;
     white-space: nowrap;
   }
   .nl-form-row {
@@ -876,7 +876,7 @@
   border-top: 1px solid #dfe7de;
   margin-top: 22px;
   padding-top: 18px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .nl-provider-details summary {
   cursor: pointer;
@@ -910,7 +910,7 @@
 }
 .nl-metric-card small {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   color: #7c8b76;
   line-height: 1.8;
 }
@@ -929,18 +929,18 @@
   align-items: center;
 }
 .nl-trend-row strong {
-  font-size: 12px;
+  font-size: 14px;
   display: block;
   color: #34563b;
 }
 .nl-trend-row small {
   display: block;
-  font-size: 9px;
+  font-size: 12px;
   color: #84917d;
   margin-top: 3px;
 }
 .nl-trend-row > span {
-  font-size: 12px;
+  font-size: 14px;
   color: #527149;
   text-align: right;
 }
@@ -970,11 +970,11 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 11px;
+  font-size: 13px;
 }
 .nl-audience-table th {
   color: #8a9882;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   padding: 12px 10px;
   border-bottom: 1px solid #dfe6d9;
@@ -998,11 +998,11 @@
 .nl-audience-table small {
   display: block;
   color: #92a088;
-  font-size: 10px;
+  font-size: 13px;
 }
 .nl-contact-status {
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 13px;
   padding: 5px 8px;
   border-radius: 12px;
   background: #f0f4eb;
@@ -1039,4 +1039,69 @@
   .nl-history-heading {
     flex-wrap: wrap;
   }
+}
+
+/* Compose: optional fields, grouped sign-off settings and quick-add chips. */
+.nl-optional {
+  font-weight: 400;
+  color: var(--nl-muted);
+  font-size: 12px;
+}
+.nl-subgroup {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #e1e9e2;
+}
+.nl-add-section {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.nl-add-label {
+  font-size: 13px;
+  color: var(--nl-muted);
+  margin-right: 2px;
+}
+.nl-chip {
+  border: 1px dashed #a8beb0;
+  background: #f7faf6;
+  color: #1a5f5f;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nl-chip:hover:not(:disabled) {
+  background: #e8f0ea;
+  border-style: solid;
+}
+.nl-visibility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.nl-section-row.is-excluded .nl-visibility {
+  color: #b0763c;
+}
+.nl-section-editor {
+  background: #fafcfa;
+  border: 1px solid #e1e9e2;
+  border-radius: 10px;
+  padding: 18px;
+}
+.nl-editor-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--nl-ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nl-editor-title .nl-label {
+  display: inline;
+  margin-right: 6px;
+}
+.nl-section-editor .ql-toolbar,
+.nl-section-editor .ql-container {
+  background: #fff;
 }

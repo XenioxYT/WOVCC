@@ -3,97 +3,151 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
   <title>{{ document.title }}</title>
   <style>
-    body { margin: 0; padding: 0; background: #edf2f0; }
+    body { margin: 0; padding: 0; background: #eef3f1; }
     table { border-collapse: collapse; }
     img { border: 0; max-width: 100%; height: auto; }
-    .rich-text p { margin: 0 0 14px; }
-    .rich-text h2, .rich-text h3 { color: #1a5f5f; margin: 18px 0 10px; }
-    .rich-text ul, .rich-text ol { padding-left: 24px; }
-    .rich-text blockquote { border-left: 3px solid #d4a574; margin: 16px 0; padding-left: 16px; }
+    a { color: #1a5f5f; }
+    .rich-text p { margin: 0 0 16px; }
+    .rich-text h2, .rich-text h3 { color: #164f4f; line-height: 1.3; margin: 22px 0 10px; }
+    .rich-text ul, .rich-text ol { padding-left: 22px; margin: 0 0 16px; }
+    .rich-text li { margin-bottom: 6px; }
+    .rich-text blockquote { border-left: 3px solid #d4a574; margin: 18px 0; padding: 2px 0 2px 16px; color: #4d625c; font-style: italic; }
     @media only screen and (max-width: 600px) {
-      .email-shell { width: 100% !important; }
+      .email-outer { padding: 0 !important; }
+      .email-shell { width: 100% !important; border-radius: 0 !important; }
       .email-padding { padding-left: 22px !important; padding-right: 22px !important; }
       .event-photo, .event-copy { display: block !important; width: 100% !important; }
-      .event-photo img { width: 100% !important; max-height: 260px; object-fit: cover; }
-      .event-copy { padding: 16px 0 0 !important; }
-      .email-title { font-size: 30px !important; }
+      .event-photo img { width: 100% !important; max-height: 220px; object-fit: cover; border-radius: 10px 10px 0 0 !important; }
+      .event-copy { padding: 16px 18px 18px !important; }
+      .email-title { font-size: 28px !important; }
+      .header-label { display: none !important; }
     }
   </style>
 </head>
-<body style="margin:0;padding:0;background-color:#edf2f0;font-family:Inter,Arial,sans-serif;color:#233b38">
+<body style="margin:0;padding:0;background-color:#eef3f1;font-family:Inter,'Helvetica Neue',Arial,sans-serif;color:#233b38;-webkit-text-size-adjust:100%">
   <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">{{ document.preheader }}</div>
-  <table role="presentation" width="100%" style="background-color:#edf2f0">
-    <tr><td align="center" style="padding:28px 8px">
-      <table role="presentation" class="email-shell" width="640" style="width:640px;max-width:640px;background-color:#ffffff">
-        <tr><td class="email-padding" style="padding:28px 36px;background-color:#1a5f5f;border-bottom:4px solid #d4a574">
+  <table role="presentation" width="100%" style="background-color:#eef3f1">
+    <tr><td class="email-outer" align="center" style="padding:32px 12px">
+      <table role="presentation" class="email-shell" width="640" style="width:640px;max-width:640px;background-color:#ffffff;border-radius:14px;overflow:hidden">
+        {# Masthead #}
+        <tr><td class="email-padding" style="padding:24px 36px;background-color:#1a5f5f;border-bottom:4px solid #d4a574">
           <table role="presentation" width="100%"><tr>
-            <td width="62" style="vertical-align:middle"><a href="{{ site_base_url }}"><img src="{{ logo_url }}" alt="WOVCC crest" width="52" style="width:52px"></a></td>
-            <td style="color:#ffffff;font-size:15px;font-weight:700;letter-spacing:1px;line-height:1.6">WICKERSLEY<br><span style="font-size:12px;font-weight:400;letter-spacing:2px;color:#e0ebea">OLD VILLAGE CRICKET CLUB</span></td>
-            <td align="right" style="color:#e6c6a3;font-size:10px;letter-spacing:2px;line-height:1.8">THE<br>WEEKLY EDIT</td>
+            <td width="60" style="width:60px;vertical-align:middle"><a href="{{ site_base_url }}"><img src="{{ logo_url }}" alt="WOVCC" width="48" style="width:48px;display:block"></a></td>
+            <td style="vertical-align:middle;color:#ffffff;font-size:15px;font-weight:700;letter-spacing:0.6px;line-height:1.35">Wickersley Old Village<br><span style="font-size:12px;font-weight:500;letter-spacing:2px;color:#cfe1de;text-transform:uppercase">Cricket Club</span></td>
+            {% if document.header_label %}<td class="header-label" align="right" style="vertical-align:middle;color:#e6c6a3;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase">{{ document.header_label }}</td>{% endif %}
           </tr></table>
         </td></tr>
-        <tr><td class="email-padding" style="padding:32px 36px 18px">
-          <p style="margin:0 0 12px;color:#687d77;font-size:11px;letter-spacing:1.5px;text-transform:uppercase">{{ edition_date }}</p>
-          <h1 class="email-title" style="font-size:36px;line-height:1.17;letter-spacing:-1px;color:#164f4f;margin:0 0 12px;font-weight:700">{{ document.title }}</h1>
-          <p style="margin:0;color:#71827c;font-size:13px">Cricket. Community. Your club.</p>
+
+        {# Headline #}
+        <tr><td class="email-padding" style="padding:36px 36px 8px">
+          <p style="margin:0 0 10px;color:#a0764a;font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase">{{ edition_date }}</p>
+          <h1 class="email-title" style="font-size:34px;line-height:1.15;letter-spacing:-0.8px;color:#143f3f;margin:0;font-weight:800">{{ document.title }}</h1>
+          {% if document.intro %}<p style="margin:14px 0 0;color:#4d625c;font-size:16px;line-height:1.6">{{ document.intro }}</p>{% endif %}
         </td></tr>
+
         {% for section in sections %}
-        <tr><td class="email-padding" style="padding:20px 36px 12px">
-          {% if section.title %}<h2 style="font-size:21px;color:#1a5f5f;line-height:1.35;margin:0 0 18px;padding-top:20px;border-top:1px solid #e5ece8">{{ section.title }}</h2>{% endif %}
+        <tr><td class="email-padding" style="padding:28px 36px 4px">
+          {% if section.title %}
+          <table role="presentation"><tr><td style="width:32px;height:3px;line-height:3px;font-size:0;background-color:#d4a574">&nbsp;</td></tr></table>
+          <h2 style="font-size:21px;color:#164f4f;line-height:1.3;letter-spacing:-0.2px;margin:12px 0 16px;font-weight:800">{{ section.title }}</h2>
+          {% endif %}
+
           {% if section.type == 'rich_text' %}
-            <div class="rich-text" style="font-size:14px;line-height:1.8;color:#485d57;overflow-wrap:anywhere">{{ section.html|safe }}</div>
+            <div class="rich-text" style="font-size:15px;line-height:1.7;color:#3d524d;overflow-wrap:anywhere">{{ section.html|safe }}</div>
+
           {% elif section.type == 'image' %}
             <table role="presentation" width="100%"><tr><td align="{{ section.alignment }}">
-              <img src="{{ section.image_url }}" alt="{{ section.alt }}" width="{{ (568 * section.width / 100)|int }}" style="width:{{ section.width }}%;max-width:100%;height:auto;border-radius:8px">
-              {% if section.caption %}<p style="font-size:12px;color:#71827c;line-height:1.6;margin:10px 0 0">{{ section.caption }}</p>{% endif %}
+              <img src="{{ section.image_url }}" alt="{{ section.alt }}" width="{{ (568 * section.width / 100)|int }}" style="width:{{ section.width }}%;max-width:100%;height:auto;border-radius:10px;display:block{% if section.alignment == 'center' %};margin:0 auto{% elif section.alignment == 'right' %};margin-left:auto{% endif %}">
+              {% if section.caption %}<p style="font-size:13px;color:#6b7f79;line-height:1.6;margin:10px 0 0">{{ section.caption }}</p>{% endif %}
             </td></tr></table>
+
           {% elif section.type == 'events' %}
             {% for event in section['items'] %}
-            <table role="presentation" width="100%" style="margin-bottom:20px"><tr>
-              {% if event.image and document.layout != 'compact' %}
-                {% if document.layout == 'classic' %}
-                  <td colspan="2" style="padding-bottom:14px"><a href="{{ event.url }}"><img src="{{ event.image }}" alt="{{ event.title }}" width="568" style="width:100%;border-radius:8px"></a></td></tr><tr>
-                {% else %}
-                  <td class="event-photo" width="180" style="width:180px;vertical-align:top"><a href="{{ event.url }}"><img src="{{ event.image }}" alt="{{ event.title }}" width="180" style="width:180px;border-radius:8px"></a></td>
+              {% if document.layout == 'compact' %}
+              {% set day = event.date.split(' ') %}
+              <table role="presentation" width="100%" style="{% if not loop.last %}border-bottom:1px solid #e6ece9;{% endif %}"><tr>
+                <td width="58" style="width:58px;padding:14px 0;vertical-align:top">
+                  <table role="presentation" width="50" style="width:50px;background-color:#f1f6f4;border-radius:8px"><tr><td align="center" style="padding:7px 0;line-height:1.15">
+                    <span style="font-size:10px;font-weight:700;letter-spacing:1px;color:#a0764a;text-transform:uppercase">{{ day[0] }}</span><br>
+                    <span style="font-size:19px;font-weight:800;color:#164f4f">{{ day[1] }}</span><br>
+                    <span style="font-size:10px;font-weight:700;letter-spacing:1px;color:#6b7f79;text-transform:uppercase">{{ day[2] }}</span>
+                  </td></tr></table>
+                </td>
+                <td style="padding:14px 0 14px 14px;vertical-align:middle">
+                  <a href="{{ event.url }}" style="font-size:16px;font-weight:700;line-height:1.4;color:#233b38;text-decoration:none">{{ event.title }}</a>
+                  <p style="margin:3px 0 0;font-size:13px;color:#6b7f79">{{ event.category }}{% if event.time %} · {{ event.time }}{% endif %}</p>
+                </td>
+              </tr></table>
+              {% else %}
+              <table role="presentation" width="100%" style="margin-bottom:16px;border:1px solid #e3ebe7;border-radius:12px;border-collapse:separate"><tr>
+                {% if event.image and document.layout == 'classic' %}
+                  <td style="padding:0"><a href="{{ event.url }}"><img src="{{ event.image }}" alt="{{ event.title }}" width="566" style="width:100%;display:block;border-radius:11px 11px 0 0"></a></td></tr><tr>
+                {% elif event.image %}
+                  <td class="event-photo" width="190" style="width:190px;vertical-align:top;padding:0"><a href="{{ event.url }}"><img src="{{ event.image }}" alt="{{ event.title }}" width="190" style="width:190px;display:block;border-radius:11px 0 0 11px"></a></td>
                 {% endif %}
+                <td class="event-copy" style="vertical-align:top;padding:18px 20px">
+                  <p style="font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#a0764a;margin:0 0 6px;font-weight:700">{{ event.category }} · {{ event.date }}{% if event.time %} · {{ event.time }}{% endif %}</p>
+                  <h3 style="font-size:18px;line-height:1.35;color:#1d3532;margin:0 0 8px;font-weight:800"><a href="{{ event.url }}" style="text-decoration:none;color:#1d3532">{{ event.title }}</a></h3>
+                  {% if event.description %}<p style="font-size:14px;line-height:1.6;color:#566b65;margin:0 0 14px">{{ event.description }}</p>{% endif %}
+                  <a href="{{ event.url }}" style="display:inline-block;padding:9px 16px;border-radius:999px;background-color:#1a5f5f;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none">Event details</a>
+                </td>
+              </tr></table>
               {% endif %}
-              <td class="{% if event.image and document.layout == 'spotlight' %}event-copy{% endif %}" style="vertical-align:top;{% if event.image and document.layout == 'spotlight' %}padding-left:20px;{% endif %}">
-                <p style="font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:#8b653e;margin:0 0 6px;font-weight:700">{{ event.category }} · {{ event.date }}{% if event.time %} · {{ event.time }}{% endif %}</p>
-                <h3 style="font-size:17px;line-height:1.4;color:#233b38;margin:0 0 8px"><a href="{{ event.url }}" style="text-decoration:none;color:#233b38">{{ event.title }}</a></h3>
-                {% if document.layout != 'compact' %}<p style="font-size:13px;line-height:1.7;color:#5d7169;margin:0 0 8px">{{ event.description }}</p>{% endif %}
-                <a href="{{ event.url }}" style="font-size:12px;font-weight:700;color:#1a5f5f;text-decoration:underline">See event details →</a>
-              </td>
-            </tr></table>
             {% endfor %}
+
           {% elif section.type in ['fixtures', 'results'] %}
             {% for match in section['items'] %}
-            <table role="presentation" width="100%" style="background-color:#f4f7f5;margin-bottom:12px;border-left:3px solid {% if section.type == 'results' and match.is_win %}#1a5f5f{% else %}#d4a574{% endif %}">
-              <tr><td style="padding:16px 18px">
-                <p style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#71827c;margin:0 0 8px">{{ match.team }} · {{ match.date }}{% if match.time %} · {{ match.time }}{% endif %}</p>
-                <p style="font-size:13px;line-height:1.7;margin:0 0 6px;color:#233b38"><strong>{{ match.home }}</strong>{% if section.type == 'results' %}<br>{{ match.home_score }}{% endif %}<br><span style="color:#71827c">vs</span> <strong>{{ match.away }}</strong>{% if section.type == 'results' %}<br>{{ match.away_score }}{% endif %}</p>
-                {% if section.type == 'results' %}<p style="font-size:11px;font-weight:700;line-height:1.6;color:{% if match.is_win %}#1a5f5f{% else %}#735e48{% endif %};margin:8px 0">{{ match.summary }}</p>{% endif %}
-                <a href="{{ match.url }}" style="color:#1a5f5f;font-weight:700;font-size:11px;text-decoration:underline">{% if section.type == 'results' %}View scorecard{% else %}Match details{% endif %} →</a>
+            <table role="presentation" width="100%" style="background-color:#f5f8f6;margin-bottom:12px;border-radius:12px;border-collapse:separate">
+              <tr><td style="padding:16px 20px">
+                <table role="presentation" width="100%"><tr>
+                  <td style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#6b7f79">{{ match.team }} · {{ match.date }}{% if match.time %} · {{ match.time }}{% endif %}</td>
+                  {% if section.type == 'results' %}
+                  <td align="right" style="white-space:nowrap">
+                    {% if match.is_win %}<span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#1a5f5f;color:#ffffff;font-size:11px;font-weight:700">Won</span>
+                    {% elif match.is_loss %}<span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#f1e4d6;color:#7a5530;font-size:11px;font-weight:700">Lost</span>
+                    {% endif %}
+                  </td>
+                  {% endif %}
+                </tr></table>
+                <table role="presentation" width="100%" style="margin-top:10px">
+                  <tr>
+                    <td style="font-size:15px;font-weight:700;line-height:1.5;color:#1d3532;padding:2px 0">{{ match.home }}</td>
+                    {% if section.type == 'results' %}<td align="right" style="font-size:14px;font-weight:700;color:#1d3532;white-space:nowrap;padding:2px 0 2px 12px">{{ match.home_score }}</td>{% endif %}
+                  </tr>
+                  <tr>
+                    <td style="font-size:15px;font-weight:700;line-height:1.5;color:#1d3532;padding:2px 0">{% if section.type == 'fixtures' %}<span style="font-weight:400;color:#6b7f79">v </span>{% endif %}{{ match.away }}</td>
+                    {% if section.type == 'results' %}<td align="right" style="font-size:14px;font-weight:700;color:#1d3532;white-space:nowrap;padding:2px 0 2px 12px">{{ match.away_score }}</td>{% endif %}
+                  </tr>
+                </table>
+                {% if section.type == 'results' and match.summary %}<p style="font-size:13px;line-height:1.5;color:{% if match.is_win %}#1a5f5f{% else %}#6b5640{% endif %};margin:10px 0 0;font-weight:600">{{ match.summary }}</p>{% endif %}
+                {% if section.type == 'fixtures' and match.location %}<p style="font-size:13px;line-height:1.5;color:#6b7f79;margin:8px 0 0">{{ match.location }}</p>{% endif %}
+                <p style="margin:10px 0 0"><a href="{{ match.url }}" style="color:#1a5f5f;font-weight:700;font-size:13px;text-decoration:underline">{% if section.type == 'results' %}View scorecard{% else %}Match details{% endif %}</a></p>
               </td></tr>
             </table>
             {% endfor %}
           {% endif %}
         </td></tr>
         {% endfor %}
-        <tr><td class="email-padding" style="padding:26px 36px 30px">
-          <table role="presentation" width="100%" style="background-color:#1a5f5f"><tr><td align="center" style="padding:22px">
-            <p style="color:#ffffff;font-size:17px;font-weight:700;margin:0 0 10px">There’s always a place for you at WOVCC.</p>
-            <a href="{{ site_base_url }}/events" style="color:#e6c6a3;font-size:12px;font-weight:700;text-decoration:underline">Plan your next visit →</a>
+
+        {% if document.closing_heading or (document.closing_label and closing_url) %}
+        <tr><td class="email-padding" style="padding:28px 36px 8px">
+          <table role="presentation" width="100%" style="background-color:#1a5f5f;border-radius:12px;border-collapse:separate"><tr><td align="center" style="padding:28px 24px">
+            {% if document.closing_heading %}<p style="color:#ffffff;font-size:19px;line-height:1.4;font-weight:800;margin:0{% if document.closing_label and closing_url %} 0 16px{% endif %}">{{ document.closing_heading }}</p>{% endif %}
+            {% if document.closing_label and closing_url %}<a href="{{ closing_url }}" style="display:inline-block;padding:11px 22px;border-radius:999px;background-color:#d4a574;color:#143f3f;font-size:14px;font-weight:800;text-decoration:none">{{ document.closing_label }}</a>{% endif %}
           </td></tr></table>
         </td></tr>
-        <tr><td class="email-padding" align="center" style="background-color:#f4f7f5;padding:26px 36px;font-size:11px;line-height:1.9;color:#74847e">
+        {% endif %}
+
+        <tr><td class="email-padding" align="center" style="padding:28px 36px 30px;font-size:12px;line-height:1.8;color:#74847e">
           <strong style="color:#1a5f5f">Wickersley Old Village Cricket Club</strong><br>
           Northfield Lane, Wickersley, Rotherham, S66 2HL<br>
           You’re receiving this because you subscribed to club news.<br>
           <a href="{{ site_base_url }}" style="color:#1a5f5f">Visit the website</a> &nbsp;·&nbsp;
           <a href="{{ unsubscribe_url }}" style="color:#1a5f5f">Unsubscribe</a>
-          {% if free_plan %}<p style="font-size:10px;margin:14px 0 0"><a href="https://www.brevo.com/" style="color:#74847e">Sent with Brevo</a></p>{% endif %}
+          {% if free_plan %}<p style="font-size:10px;margin:14px 0 0"><a href="https://www.brevo.com/" style="color:#9aa8a3">Sent with Brevo</a></p>{% endif %}
         </td></tr>
       </table>
     </td></tr>

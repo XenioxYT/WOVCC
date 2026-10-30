@@ -18,6 +18,10 @@
     "Saturday",
     "Sunday",
   ];
+  const eyeOpen =
+    '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const eyeClosed =
+    '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
   let state = null;
 
   function element(id) {
@@ -220,6 +224,7 @@
           <span><strong>${escapeHtml(section.title || sectionNames[section.type])}</strong><small>${escapeHtml(sectionNames[section.type])}${section.enabled ? "" : " · hidden"}</small></span>
         </button>
         <div class="nl-section-row-actions">
+          <button type="button" class="nl-icon-button nl-visibility" data-section-action="toggle" aria-pressed="${section.enabled}" aria-label="${section.enabled ? "Hide" : "Show"} section ${index + 1}" title="${section.enabled ? "Shown in email · click to hide" : "Hidden from email · click to show"}">${section.enabled ? eyeOpen : eyeClosed}</button>
           <button type="button" class="nl-icon-button" data-section-action="up" aria-label="Move section ${index + 1} up" ${index === 0 ? "disabled" : ""}>↑</button>
           <button type="button" class="nl-icon-button" data-section-action="down" aria-label="Move section ${index + 1} down" ${index === state.document.sections.length - 1 ? "disabled" : ""}>↓</button>
           <button type="button" class="nl-icon-button" data-section-action="remove" aria-label="Remove section ${index + 1}" ${state.document.sections.length === 1 ? "disabled" : ""}>×</button>
@@ -227,7 +232,9 @@
       </li>`,
       )
       .join("");
-    element("nl-add-section").disabled = state.document.sections.length >= 20;
+    state.root.querySelectorAll("[data-add-section]").forEach((button) => {
+      button.disabled = state.document.sections.length >= 20;
+    });
   }
 
   function renderEditor() {
@@ -238,7 +245,7 @@
     element("nl-section-title").value = section.title;
     element("nl-section-enabled").checked = section.enabled;
     element("nl-section-type").textContent =
-      sectionNames[section.type].toUpperCase();
+      section.title || sectionNames[section.type];
     element("nl-rich-text-panel").hidden = section.type !== "rich_text";
     element("nl-image-panel").hidden = section.type !== "image";
     const automatic = ["events", "fixtures", "results"].includes(section.type);
@@ -315,7 +322,7 @@
     const available = Math.max(1, surface.clientWidth - 20);
     const scale = Math.min(1, available / width);
     frame.style.width = width + "px";
-    frame.style.height = 800 / scale + "px";
+    frame.style.height = Math.max(400, surface.clientHeight - 20) / scale + "px";
     frame.style.transform = `scale(${scale})`;
     frame.style.marginLeft =
       Math.max(0, (available - width * scale) / 2) + "px";
@@ -713,6 +720,11 @@
       "nl-subject": "subject",
       "nl-preheader": "preheader",
       "nl-title": "title",
+      "nl-intro": "intro",
+      "nl-header-label": "header_label",
+      "nl-closing-heading": "closing_heading",
+      "nl-closing-label": "closing_label",
+      "nl-closing-url": "closing_url",
     };
     for (const [id, key] of Object.entries(documentFields)) {
       element(id).addEventListener("input", (event) => {
@@ -728,6 +740,8 @@
     });
     element("nl-section-title").addEventListener("input", (event) => {
       selectedSection().title = event.target.value;
+      element("nl-section-type").textContent =
+        event.target.value || sectionNames[selectedSection().type];
       renderSections();
       markDirty();
     });
@@ -835,7 +849,10 @@
         selectSection(id);
         return;
       }
-      if (action === "remove") {
+      if (action === "toggle") {
+        state.document.sections[index].enabled =
+          !state.document.sections[index].enabled;
+      } else if (action === "remove") {
         state.document.sections.splice(index, 1);
         if (state.selectedId === id)
           state.selectedId = state.document.sections[Math.max(0, index - 1)].id;
@@ -851,9 +868,10 @@
       renderEditor();
       markDirty();
     });
-    element("nl-add-section").addEventListener("click", () => {
-      if (state.document.sections.length >= 20) return;
-      const type = element("nl-new-section").value;
+    state.root.querySelector(".nl-add-section").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-add-section]");
+      if (!button || state.document.sections.length >= 20) return;
+      const type = button.dataset.addSection;
       const section = {
         id: "section-" + crypto.randomUUID(),
         type,
@@ -1049,6 +1067,11 @@
       element("nl-subject").value = state.document.subject;
       element("nl-preheader").value = state.document.preheader;
       element("nl-title").value = state.document.title;
+      element("nl-intro").value = state.document.intro;
+      element("nl-header-label").value = state.document.header_label;
+      element("nl-closing-heading").value = state.document.closing_heading;
+      element("nl-closing-label").value = state.document.closing_label;
+      element("nl-closing-url").value = state.document.closing_url;
       element("nl-weekday").value = state.settings.send_weekday;
       element("nl-send-time").value = state.settings.send_time;
       element("nl-enabled").checked = state.settings.enabled;

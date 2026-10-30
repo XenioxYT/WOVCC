@@ -5,6 +5,9 @@ crest, with responsive email HTML and a plain-text alternative.
 
 ## Compose and schedule
 
+**Header & sign-off** sets the headline plus an optional introduction, header
+label and closing banner (message, button text and link). Leave an optional field
+blank to hide it; clearing both the message and button text removes the banner.
 Choose Spotlight, Classic or Digest. Sections can be edited, hidden and moved.
 Text sections support headings, links, lists, alignment and uploaded images at
 the cursor. Click a photo to edit its description, size and alignment. Featured

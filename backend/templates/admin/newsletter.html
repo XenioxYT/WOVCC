@@ -2,9 +2,8 @@
   <div id="newsletter-studio" class="nl-studio" aria-busy="true">
     <header class="nl-masthead">
       <div>
-        <p class="nl-eyebrow">WOVCC COMMUNICATIONS</p>
-        <h2>Newsletter studio<span class="nl-gold-dot">.</span></h2>
-        <p>A little cricket. A little community. Straight to their inbox.</p>
+                <h2>Newsletter studio<span class="nl-gold-dot">.</span></h2>
+        <p>Write, preview and schedule the club newsletter.</p>
       </div>
       <div class="nl-header-actions">
         <span id="nl-save-state" class="nl-save-state" role="status">Loading your workspace…</span>
@@ -21,7 +20,7 @@
     <div id="nl-capacity-notice" class="nl-notice" hidden></div>
 
     <nav class="nl-workspace-tabs" aria-label="Newsletter workspace">
-      <button type="button" class="is-active" data-nl-tab="compose" aria-pressed="true">Compose your edition</button>
+      <button type="button" class="is-active" data-nl-tab="compose" aria-pressed="true">Compose</button>
       <button type="button" data-nl-tab="schedule" aria-pressed="false">Schedule &amp; audience</button>
       <button type="button" data-nl-tab="stats" aria-pressed="false">Statistics</button>
       <button type="button" data-nl-tab="audience" aria-pressed="false">Manage contacts</button>
@@ -32,36 +31,56 @@
       <div class="nl-compose-grid">
         <div class="nl-controls">
           <section class="nl-card">
-            <div class="nl-card-heading"><span class="nl-step">01</span><div><h3>Make a good first impression</h3><p>The details they’ll see in their inbox.</p></div></div>
+            <div class="nl-card-heading"><span class="nl-step">01</span><div><h3>Inbox details</h3><p>What people see before they open the email.</p></div></div>
             <label class="nl-field">Email subject<input id="nl-subject" type="text" maxlength="180" placeholder="This week at WOVCC · {date}"></label>
-            <p class="nl-hint">Use {date} to add the edition date automatically.</p>
-            <label class="nl-field">Preview text<input id="nl-preheader" type="text" maxlength="250" placeholder="A glimpse of what’s inside…"></label>
-            <label class="nl-field">Newsletter headline<input id="nl-title" type="text" maxlength="120"></label>
+            <p class="nl-hint">Type {date} to insert the edition date, e.g. “02 November 2026”.</p>
+            <label class="nl-field"><span>Preview text <span class="nl-optional">optional</span></span><input id="nl-preheader" type="text" maxlength="250" placeholder="A glimpse of what’s inside…"></label>
+            <p class="nl-hint">Shown after the subject in most inboxes.</p>
           </section>
 
           <section class="nl-card">
-            <div class="nl-card-heading"><span class="nl-step">02</span><div><h3>Choose the feel</h3><p>Your club colours, in every layout.</p></div></div>
+            <div class="nl-card-heading"><span class="nl-step">02</span><div><h3>Header &amp; sign-off</h3><p>The words around your content. Leave an optional field blank to hide it.</p></div></div>
+            <label class="nl-field">Headline<input id="nl-title" type="text" maxlength="120" placeholder="Your week at WOVCC"></label>
+            <label class="nl-field"><span>Introduction <span class="nl-optional">optional</span></span><input id="nl-intro" type="text" maxlength="200" placeholder="A short line under the headline"></label>
+            <label class="nl-field"><span>Header label <span class="nl-optional">optional</span></span><input id="nl-header-label" type="text" maxlength="40" placeholder="e.g. Club news"></label>
+            <p class="nl-hint">Small text on the right of the green banner. Hidden on phones.</p>
+            <div class="nl-subgroup">
+              <span class="nl-label">CLOSING BANNER</span>
+              <label class="nl-field"><span>Message <span class="nl-optional">optional</span></span><input id="nl-closing-heading" type="text" maxlength="120" placeholder="There’s always a place for you at WOVCC."></label>
+              <div class="nl-form-row">
+                <label class="nl-field"><span>Button text <span class="nl-optional">optional</span></span><input id="nl-closing-label" type="text" maxlength="40" placeholder="Plan your next visit"></label>
+                <label class="nl-field">Button link<input id="nl-closing-url" type="text" maxlength="500" placeholder="/events or https://…"></label>
+              </div>
+              <p class="nl-hint">Clear the message and button text to remove the banner.</p>
+            </div>
+          </section>
+
+          <section class="nl-card">
+            <div class="nl-card-heading"><span class="nl-step">03</span><div><h3>Layout</h3><p>How events are laid out. Colours stay the same in every layout.</p></div></div>
             <div class="nl-layout-options" role="radiogroup" aria-label="Email layout">
-              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="spotlight"><span class="nl-layout-mini nl-mini-spotlight" aria-hidden="true"><i></i><b></b><b></b><i></i><b></b><b></b></span><strong>Spotlight</strong><small>Photos beside stories</small></label>
-              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="classic"><span class="nl-layout-mini nl-mini-classic" aria-hidden="true"><i></i><b></b><b></b><i></i><b></b><b></b></span><strong>Classic</strong><small>Room for big moments</small></label>
-              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="compact"><span class="nl-layout-mini nl-mini-compact" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></span><strong>Digest</strong><small>A quick, tidy round-up</small></label>
+              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="spotlight"><span class="nl-layout-mini nl-mini-spotlight" aria-hidden="true"><i></i><b></b><b></b><i></i><b></b><b></b></span><strong>Spotlight</strong><small>Photo beside each event</small></label>
+              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="classic"><span class="nl-layout-mini nl-mini-classic" aria-hidden="true"><i></i><b></b><b></b><i></i><b></b><b></b></span><strong>Classic</strong><small>Large photo above each event</small></label>
+              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="compact"><span class="nl-layout-mini nl-mini-compact" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></span><strong>Digest</strong><small>Compact list with dates</small></label>
             </div>
           </section>
 
           <section class="nl-card nl-content-card">
-            <div class="nl-card-heading"><span class="nl-step">03</span><div><h3>Put your edition together</h3><p>Select a section to edit. Move it to set the order.</p></div></div>
+            <div class="nl-card-heading"><span class="nl-step">04</span><div><h3>Sections</h3><p>Click a section to edit it. Use the arrows to reorder and the eye to show or hide it.</p></div></div>
             <ol id="nl-section-list" class="nl-section-list" aria-label="Newsletter sections"></ol>
-            <div class="nl-add-section">
-              <label class="sr-only" for="nl-new-section">Section type</label>
-              <select id="nl-new-section"><option value="rich_text">Text &amp; images</option><option value="image">Featured image</option><option value="events">Club events</option><option value="fixtures">Upcoming fixtures</option><option value="results">Match results</option></select>
-              <button type="button" id="nl-add-section" class="nl-button nl-button-outline">+ Add section</button>
+            <div class="nl-add-section" role="group" aria-label="Add a section">
+              <span class="nl-add-label">Add</span>
+              <button type="button" class="nl-chip" data-add-section="rich_text">＋ Text &amp; images</button>
+              <button type="button" class="nl-chip" data-add-section="image">＋ Featured image</button>
+              <button type="button" class="nl-chip" data-add-section="events">＋ Club events</button>
+              <button type="button" class="nl-chip" data-add-section="fixtures">＋ Fixtures</button>
+              <button type="button" class="nl-chip" data-add-section="results">＋ Results</button>
             </div>
             <div id="nl-section-editor" class="nl-section-editor">
-              <div class="nl-editor-top"><span id="nl-section-type" class="nl-label"></span><label class="nl-check"><input id="nl-section-enabled" type="checkbox"> Include in email</label></div>
+              <div class="nl-editor-top"><span class="nl-editor-title"><span class="nl-label">EDITING</span> <span id="nl-section-type"></span></span><label class="nl-check"><input id="nl-section-enabled" type="checkbox"> Include in email</label></div>
               <label class="nl-field">Section heading<input id="nl-section-title" type="text" maxlength="120" placeholder="Optional heading"></label>
               <div id="nl-rich-text-panel">
                 <div id="nl-rich-editor"></div>
-                <p class="nl-hint">Place your cursor and choose the image icon to add a photo. Click a photo to set its size and alignment.</p>
+                <p class="nl-hint">To add a photo, place your cursor and click the image icon. Click a photo to change its size and alignment.</p>
                 <div id="nl-inline-image-tools" class="nl-image-tools" hidden>
                   <span class="nl-label">SELECTED IMAGE</span>
                   <label class="nl-field">Image description<input id="nl-inline-alt" type="text" maxlength="255" placeholder="Describe the photo"></label>
@@ -101,7 +120,7 @@
             <div id="nl-preview-surface" class="nl-preview-surface"><iframe id="nl-preview-frame" title="Newsletter email preview" sandbox="allow-same-origin"></iframe></div>
             <div class="nl-preview-footer"><span id="nl-preview-status" role="status">Building your preview…</span><button type="button" id="nl-refresh-preview">Refresh</button></div>
           </section>
-          <div class="nl-send-card"><div><h3>Give it a final look</h3><p>Send a test to your admin email, then queue the edition for its assigned weekday groups.</p></div><button type="button" id="nl-test" class="nl-button nl-button-outline">Send me a test</button><button type="button" id="nl-send" class="nl-button nl-button-primary" disabled>Queue edition</button><p id="nl-send-hint" class="nl-hint"></p></div>
+          <div class="nl-send-card"><div><h3>Ready to send?</h3><p>Send yourself a test first. Queueing sends the edition to each weekday group on its assigned day.</p></div><button type="button" id="nl-test" class="nl-button nl-button-outline">Send me a test</button><button type="button" id="nl-send" class="nl-button nl-button-primary" disabled>Queue edition</button><p id="nl-send-hint" class="nl-hint"></p></div>
         </aside>
       </div>
     </div>

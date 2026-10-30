@@ -709,20 +709,7 @@ Your role is to help administrators understand and use the various features avai
 
 **Admin Panel Features:**
 
-1. **Live Matches Tab**
-   - Purpose: Control live match display on the homepage
-   - Features:
-     * Toggle live section on/off (shows/hides live match info on homepage)
-     * Select which match is currently being played
-     * Add optional external livestream URL (e.g., YouTube)
-     * Play-Cricket widgets automatically display for all today's matches
-   - How to use:
-     1. Turn on the live toggle
-     2. Select the current match from the dropdown
-     3. Optionally add a livestream URL
-     4. Click "Save Configuration"
-
-2. **User Management Tab**
+1. **User Management Tab**
    - Purpose: Manage all registered users and memberships
    - Features:
      * View all users with filtering (all, members, active, expired, admins, non-members)
@@ -743,7 +730,7 @@ Your role is to help administrators understand and use the various features avai
      * New members this month, Newsletter subscribers
      * Expiring soon (within 30 days)
 
-3. **Events Tab**
+2. **Events Tab**
    - Purpose: Create and manage club events
    - Features:
      * Create new events with full details
@@ -769,7 +756,7 @@ Your role is to help administrators understand and use the various features avai
      * Generates up to 12 occurrences
      * Each occurrence is a separate event linked to parent
 
-4. **Content Tab (CMS)**
+3. **Content Tab (CMS)**
    - Purpose: Edit website text content without touching code
    - Features:
      * Edit homepage hero title and subtitle
@@ -802,7 +789,6 @@ Your role is to help administrators understand and use the various features avai
 
 **Common Questions:**
 - "How do I add a new admin?" - Edit user in User Management tab, check "Is Admin" box
-- "How do I show a live match?" - Go to Live Matches tab, toggle on, select match, save
 - "How do I change homepage text?" - Go to Content tab, edit the relevant snippet
 - "How do I create an event?" - Go to Events tab, click "Create Event", fill form
 - "Where are opening hours?" - Content tab, edit "footer_opening_hours" snippet

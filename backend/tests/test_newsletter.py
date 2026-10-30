@@ -107,6 +107,8 @@ def test_editor_html_keeps_image_size_and_alignment_and_removes_active_content()
     lambda doc: doc['sections'][1].update(days=True),
     lambda doc: doc['sections'].append(doc['sections'][0]),
     lambda doc: doc.update(sections=[]),
+    lambda doc: doc.update(header_label='x' * 41),
+    lambda doc: doc.update(closing_url='javascript:alert(1)'),
 ])
 def test_invalid_documents_are_rejected(mutate):
     document = default_document()
@@ -150,6 +152,27 @@ def test_empty_generated_sections_are_omitted(setup):
         rendered = service.render_newsletter(db, default_document(), date(2026, 11, 3))
         assert 'Hello from the clubhouse' in rendered['html']
         assert 'The latest results' not in rendered['html']
+
+
+def test_optional_header_and_closing_text_can_be_customised_or_hidden(setup):
+    with setup.db() as db:
+        legacy = default_document()
+        for key in ('header_label', 'intro', 'closing_heading', 'closing_label', 'closing_url'):
+            legacy.pop(key)
+        html = service.render_newsletter(db, legacy, date(2026, 11, 3))['html']
+        assert 'There’s always a place for you at WOVCC.' in html
+        assert 'Weekly edit' not in html and 'Cricket. Community.' not in html
+
+        custom = default_document()
+        custom.update(header_label='Club news', intro='Big week ahead.',
+                      closing_heading='', closing_label='Book a table', closing_url='/contact')
+        html = service.render_newsletter(db, custom, date(2026, 11, 3))['html']
+        assert 'Club news' in html and 'Big week ahead.' in html
+        assert 'Book a table' in html and '/contact"' in html
+
+        custom.update(closing_label='')
+        html = service.render_newsletter(db, custom, date(2026, 11, 3))['html']
+        assert 'Book a table' not in html and 'border-radius:12px;border-collapse:separate"><tr><td align="center"' not in html
 
 
 def test_offline_import_preserves_suppressions_and_local_opt_outs(setup):
