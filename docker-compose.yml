@@ -35,6 +35,8 @@ services:
     build: .
     command: python backend/report_scheduler.py
     restart: always
+    volumes:
+      - .:/app
     env_file:
       - ./backend/.env
     depends_on:

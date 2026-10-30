@@ -21,7 +21,7 @@ from auth import (
     get_refresh_token_from_request, verify_token, validate_password_strength
 )
 from stripe_config import create_checkout_session, create_spouse_card_checkout_session, STRIPE_SECRET_KEY, delete_stripe_customer
-from mailchimp import unsubscribe_from_newsletter, subscribe_to_newsletter
+from newsletter_audience import set_subscription
 from email_validator import validate_email, EmailNotValidError
 
 logger = logging.getLogger(__name__)
@@ -533,6 +533,9 @@ def update_profile(user):
                 user.country = cleaned_contact.get('country')
             
             user.updated_at = datetime.now(timezone.utc)
+            db.flush()
+            if 'newsletter' in data:
+                set_subscription(db, user.email, user.newsletter, user.name, source='profile')
             db.commit()
             db.refresh(user)
             
@@ -636,7 +639,7 @@ def purchase_spouse_card(user):
 def change_email(user):
     """
     Change user's email address (GDPR Right to Rectification)
-    Updates email in database and Mailchimp if subscribed
+    Updates the account and its newsletter address in one transaction.
     """
     logger.info(f"[CHANGE-EMAIL] User {user.id} ({user.email}) requesting email change")
     
@@ -688,26 +691,14 @@ def change_email(user):
             # Update email in database
             db_user.email = new_email
             db_user.updated_at = datetime.now(timezone.utc)
+            db.flush()
+            if db_user.newsletter:
+                set_subscription(db, old_email, False, source='account_change')
+                set_subscription(db, new_email, True, db_user.name, source='account_change')
             db.commit()
             db.refresh(db_user)
             
             logger.info(f"[CHANGE-EMAIL] Email updated from {old_email} to {new_email}")
-            
-            # Update Mailchimp if user is subscribed to newsletter
-            if db_user.newsletter:
-                try:
-                    
-                    # Unsubscribe old email
-                    unsubscribe_result = unsubscribe_from_newsletter(old_email)
-                    logger.info(f"[CHANGE-EMAIL] Mailchimp unsubscribe result for {old_email}: {unsubscribe_result}")
-                    
-                    # Subscribe new email
-                    subscribe_result = subscribe_to_newsletter(new_email, db_user.name)
-                    logger.info(f"[CHANGE-EMAIL] Mailchimp subscribe result for {new_email}: {subscribe_result}")
-                    
-                except Exception as e:
-                    logger.error(f"[CHANGE-EMAIL] Mailchimp update failed: {e}", exc_info=True)
-                    # Don't fail the request if Mailchimp update fails
             
             return jsonify({
                 'success': True,
@@ -735,7 +726,7 @@ def delete_account(user):
     This endpoint:
     1. Deletes user from database
     2. Deletes Stripe customer (if exists)
-    3. Unsubscribes from Mailchimp (if subscribed)
+    3. Unsubscribes from the local newsletter audience
     4. Logs out the user
     """
     logger.info(f"[DELETE-ACCOUNT] User {user.id} ({user.email}) requesting account deletion")
@@ -745,7 +736,6 @@ def delete_account(user):
         user_id = user.id
         user_email = user.email
         stripe_customer_id = user.stripe_customer_id
-        is_subscribed_newsletter = user.newsletter
         
         db = next(get_db())
         try:
@@ -758,6 +748,7 @@ def delete_account(user):
                 }), 404
             
             # Delete user from database
+            set_subscription(db, user_email, False, source='account_deletion')
             db.delete(db_user)
             db.commit()
             logger.info(f"[DELETE-ACCOUNT] User {user_id} deleted from database")
@@ -776,15 +767,6 @@ def delete_account(user):
             except Exception as e:
                 logger.error(f"[DELETE-ACCOUNT] Stripe deletion error: {e}", exc_info=True)
                 # Continue with deletion even if Stripe fails
-        
-        # Unsubscribe from Mailchimp (if subscribed)
-        if is_subscribed_newsletter:
-            try:
-                mailchimp_result = unsubscribe_from_newsletter(user_email)
-                logger.info(f"[DELETE-ACCOUNT] Mailchimp unsubscribe result: {mailchimp_result}")
-            except Exception as e:
-                logger.error(f"[DELETE-ACCOUNT] Mailchimp unsubscribe error: {e}", exc_info=True)
-                # Continue with deletion even if Mailchimp fails
         
         # Create response with logout
         response = jsonify({

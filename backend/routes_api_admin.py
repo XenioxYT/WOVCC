@@ -9,13 +9,14 @@ from datetime import datetime, timezone
 
 from database import (
     get_db, User, ContentSnippet, Event, EventInterest, Sponsor,
-    Membership, MembershipRenewal,
+    Membership, MembershipRenewal, NewsletterSubscriber,
 )
 from membership_service import (
     ensure_membership_for_user, membership_summary, sync_legacy_user_membership,
     utcnow_naive,
 )
 from auth import require_admin
+from newsletter_audience import set_subscription
 from sqlalchemy import or_, func
 from datetime import timedelta
 from dateutil import parser
@@ -92,7 +93,7 @@ def get_admin_stats(user):
                 payment_status_breakdown.setdefault(status_key, 0)
             
             # Newsletter subscribers
-            newsletter_subscribers = db.query(User).filter(User.newsletter == True).count()
+            newsletter_subscribers = db.query(NewsletterSubscriber).filter_by(status='active').count()
             
             # Recent signups (last 10)
             recent_signups = db.query(User).order_by(User.created_at.desc()).limit(10).all()
@@ -263,6 +264,7 @@ def update_user(admin_user, user_id):
                     'error': 'User not found'
                 }), 404
             
+            previous_email = user.email
             # Update fields
             if 'name' in data:
                 user.name = data['name']
@@ -336,6 +338,12 @@ def update_user(admin_user, user_id):
                 sync_legacy_user_membership(user, membership)
             
             user.updated_at = datetime.now(timezone.utc)
+            newsletter_requested = user.newsletter
+            db.flush()
+            if previous_email != user.email:
+                set_subscription(db, previous_email, False, source='account_change')
+            if 'newsletter' in data or previous_email != user.email:
+                set_subscription(db, user.email, newsletter_requested, user.name, source='admin')
             db.commit()
             db.refresh(user)
             
@@ -451,6 +459,7 @@ def delete_user(admin_user, user_id):
                     'error': 'User not found'
                 }), 404
             
+            set_subscription(db, user.email, False, source='account_deletion')
             db.delete(user)
             db.commit()
             
@@ -649,7 +658,7 @@ def ai_help_chat(user):
                 User.is_member == True,
                 User.membership_expiry_date < now
             ).count()
-            newsletter_subscribers = db.query(User).filter(User.newsletter == True).count()
+            newsletter_subscribers = db.query(NewsletterSubscriber).filter_by(status='active').count()
             admin_users = db.query(User).filter(User.is_admin == True).count()
             
             current_stats = f"""Current User Statistics:

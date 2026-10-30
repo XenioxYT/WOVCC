@@ -11,7 +11,7 @@ import os
 from database import get_db, User, PendingRegistration
 from membership_service import ensure_membership_for_user, utcnow_naive
 from stripe_config import verify_webhook_signature, STRIPE_WEBHOOK_SECRET
-from mailchimp import subscribe_to_newsletter
+from newsletter_audience import set_subscription
 from dateutil.relativedelta import relativedelta
 from signup_logger import log_signup
 from email_config import EmailConfig
@@ -194,7 +194,7 @@ def stripe_webhook():
                         # Subscribe to newsletter if requested and not already subscribed
                         if pending.newsletter:
                             try:
-                                subscribe_to_newsletter(existing_user.email, existing_user.name)
+                                set_subscription(db, existing_user.email, True, existing_user.name, source='signup')
                                 logger.info(f"Subscribed {existing_user.email} to newsletter after payment")
                             except Exception as e:
                                 logger.error(f"Failed to subscribe {existing_user.email} to newsletter: {e}")
@@ -239,7 +239,7 @@ def stripe_webhook():
                         # Subscribe to newsletter if requested
                         if pending.newsletter:
                             try:
-                                subscribe_to_newsletter(new_user.email, new_user.name)
+                                set_subscription(db, new_user.email, True, new_user.name, source='signup')
                                 logger.info(f"[WEBHOOK] Subscribed {new_user.email} to newsletter")
                             except Exception as e:
                                 logger.error(f"[WEBHOOK] Failed to subscribe {new_user.email} to newsletter: {e}")

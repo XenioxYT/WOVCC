@@ -1,0 +1,138 @@
+<div id="newsletter-tab-content" class="tab-content" style="display:none">
+  <div id="newsletter-studio" class="nl-studio" aria-busy="true">
+    <header class="nl-masthead">
+      <div>
+        <p class="nl-eyebrow">WOVCC COMMUNICATIONS</p>
+        <h2>Newsletter studio<span class="nl-gold-dot">.</span></h2>
+        <p>A little cricket. A little community. Straight to their inbox.</p>
+      </div>
+      <div class="nl-header-actions">
+        <span id="nl-save-state" class="nl-save-state" role="status">Loading your workspace…</span>
+        <button type="button" id="nl-save" class="nl-button nl-button-light" disabled>Save draft</button>
+      </div>
+    </header>
+
+    <div id="nl-feedback" class="nl-feedback" role="status" hidden></div>
+    <div class="nl-overview">
+      <div><span class="nl-label">NEXT SCHEDULED EDITION</span><strong id="nl-next-date">—</strong><span id="nl-next-time">Tuesday · 10:00 · UK time</span></div>
+      <div><span class="nl-label">YOUR AUDIENCE</span><strong><span id="nl-audience-count">—</span> <small>subscribers</small></strong><span>Only opted-in, active email addresses</span></div>
+      <div><span class="nl-label">DELIVERY</span><strong id="nl-delivery-state">Paused</strong><span id="nl-delivery-detail">Ready when you are</span></div>
+    </div>
+    <div id="nl-capacity-notice" class="nl-notice" hidden></div>
+
+    <nav class="nl-workspace-tabs" aria-label="Newsletter workspace">
+      <button type="button" class="is-active" data-nl-tab="compose" aria-pressed="true">Compose your edition</button>
+      <button type="button" data-nl-tab="schedule" aria-pressed="false">Schedule &amp; audience</button>
+      <button type="button" data-nl-tab="history" aria-pressed="false">Send history</button>
+    </nav>
+
+    <div id="nl-compose" class="nl-workspace-panel">
+      <div class="nl-compose-grid">
+        <div class="nl-controls">
+          <section class="nl-card">
+            <div class="nl-card-heading"><span class="nl-step">01</span><div><h3>Make a good first impression</h3><p>The details they’ll see in their inbox.</p></div></div>
+            <label class="nl-field">Email subject<input id="nl-subject" type="text" maxlength="180" placeholder="This week at WOVCC · {date}"></label>
+            <p class="nl-hint">Use {date} to add the edition date automatically.</p>
+            <label class="nl-field">Preview text<input id="nl-preheader" type="text" maxlength="250" placeholder="A glimpse of what’s inside…"></label>
+            <label class="nl-field">Newsletter headline<input id="nl-title" type="text" maxlength="120"></label>
+          </section>
+
+          <section class="nl-card">
+            <div class="nl-card-heading"><span class="nl-step">02</span><div><h3>Choose the feel</h3><p>Your club colours, in every layout.</p></div></div>
+            <div class="nl-layout-options" role="radiogroup" aria-label="Email layout">
+              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="spotlight"><span class="nl-layout-mini nl-mini-spotlight" aria-hidden="true"><i></i><b></b><b></b><i></i><b></b><b></b></span><strong>Spotlight</strong><small>Photos beside stories</small></label>
+              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="classic"><span class="nl-layout-mini nl-mini-classic" aria-hidden="true"><i></i><b></b><b></b><i></i><b></b><b></b></span><strong>Classic</strong><small>Room for big moments</small></label>
+              <label class="nl-layout-option"><input type="radio" name="nl-layout" value="compact"><span class="nl-layout-mini nl-mini-compact" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b></span><strong>Digest</strong><small>A quick, tidy round-up</small></label>
+            </div>
+          </section>
+
+          <section class="nl-card nl-content-card">
+            <div class="nl-card-heading"><span class="nl-step">03</span><div><h3>Put your edition together</h3><p>Select a section to edit. Move it to set the order.</p></div></div>
+            <ol id="nl-section-list" class="nl-section-list" aria-label="Newsletter sections"></ol>
+            <div class="nl-add-section">
+              <label class="sr-only" for="nl-new-section">Section type</label>
+              <select id="nl-new-section"><option value="rich_text">Text &amp; images</option><option value="image">Featured image</option><option value="events">Club events</option><option value="fixtures">Upcoming fixtures</option><option value="results">Match results</option></select>
+              <button type="button" id="nl-add-section" class="nl-button nl-button-outline">+ Add section</button>
+            </div>
+            <div id="nl-section-editor" class="nl-section-editor">
+              <div class="nl-editor-top"><span id="nl-section-type" class="nl-label"></span><label class="nl-check"><input id="nl-section-enabled" type="checkbox"> Include in email</label></div>
+              <label class="nl-field">Section heading<input id="nl-section-title" type="text" maxlength="120" placeholder="Optional heading"></label>
+              <div id="nl-rich-text-panel">
+                <div id="nl-rich-editor"></div>
+                <p class="nl-hint">Place your cursor and choose the image icon to add a photo. Click a photo to set its size and alignment.</p>
+                <div id="nl-inline-image-tools" class="nl-image-tools" hidden>
+                  <span class="nl-label">SELECTED IMAGE</span>
+                  <label class="nl-field">Image description<input id="nl-inline-alt" type="text" maxlength="255" placeholder="Describe the photo"></label>
+                  <div class="nl-form-row">
+                    <label class="nl-field">Width<select id="nl-inline-width"><option value="25%">25%</option><option value="50%">50%</option><option value="75%">75%</option><option value="100%">Full width</option></select></label>
+                    <label class="nl-field">Alignment<select id="nl-inline-align"><option value="">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+                  </div>
+                </div>
+              </div>
+              <div id="nl-automatic-panel" hidden>
+                <div class="nl-form-row">
+                  <label class="nl-field">Items to include<input id="nl-section-limit" type="number" min="1" max="20"></label>
+                  <label class="nl-field"><span id="nl-days-label">Days ahead</span><input id="nl-section-days" type="number" min="1" max="60"></label>
+                </div>
+                <label id="nl-event-images-field" class="nl-check"><input id="nl-section-images" type="checkbox"> Include event images</label>
+                <p id="nl-auto-description" class="nl-auto-note"></p>
+                <p id="nl-auto-count" class="nl-hint"></p>
+              </div>
+              <div id="nl-image-panel" hidden>
+                <button type="button" id="nl-upload-feature" class="nl-upload-area"><span aria-hidden="true">＋</span><strong>Choose an image</strong><small>PNG, JPEG, WebP or GIF · up to 5 MB</small></button>
+                <img id="nl-feature-image" class="nl-feature-image" alt="" hidden>
+                <label class="nl-field">Image description<input id="nl-image-alt" type="text" maxlength="255" placeholder="Describe the image for people using a screen reader"></label>
+                <label class="nl-field">Caption<input id="nl-image-caption" type="text" maxlength="300" placeholder="A few words to go with the photo"></label>
+                <div class="nl-form-row">
+                  <label class="nl-field">Image width<select id="nl-image-width"><option value="25">25%</option><option value="50">50%</option><option value="75">75%</option><option value="100">Full width</option></select></label>
+                  <label class="nl-field">Alignment<select id="nl-image-align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="nl-preview-column">
+          <section class="nl-preview-card">
+            <div class="nl-preview-heading"><span class="nl-preview-label"><i></i> LIVE EMAIL PREVIEW</span><div class="nl-device-controls" aria-label="Preview size"><button type="button" id="nl-desktop" class="is-active" aria-pressed="true">Desktop</button><button type="button" id="nl-mobile" aria-pressed="false">Mobile</button></div></div>
+            <div class="nl-preview-envelope"><div><span>Subject</span><strong id="nl-preview-subject">Your week at WOVCC</strong></div><label>Edition date<input id="nl-edition-date" type="date" aria-label="Preview edition date"></label></div>
+            <div id="nl-preview-surface" class="nl-preview-surface"><iframe id="nl-preview-frame" title="Newsletter email preview" sandbox="allow-same-origin"></iframe></div>
+            <div class="nl-preview-footer"><span id="nl-preview-status" role="status">Building your preview…</span><button type="button" id="nl-refresh-preview">Refresh</button></div>
+          </section>
+          <div class="nl-send-card"><div><h3>Give it a final look</h3><p>Send a test to your admin email, then send this edition when you’re ready.</p></div><button type="button" id="nl-test" class="nl-button nl-button-outline">Send me a test</button><button type="button" id="nl-send" class="nl-button nl-button-primary" disabled>Send this edition</button><p id="nl-send-hint" class="nl-hint"></p></div>
+        </aside>
+      </div>
+    </div>
+
+    <div id="nl-schedule" class="nl-workspace-panel" hidden>
+      <div class="nl-settings-grid">
+        <section class="nl-card">
+          <div class="nl-card-heading"><span class="nl-step">↗</span><div><h3>A regular date with your club</h3><p>Set the weekly rhythm. We’ll keep the content fresh.</p></div></div>
+          <div class="nl-form-row"><label class="nl-field">Send every<select id="nl-weekday"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label><label class="nl-field">At<input id="nl-send-time" type="time" required></label></div>
+          <p class="nl-hint">UK time (Europe/London). The time stays the same when the clocks change.</p>
+          <label class="nl-schedule-toggle"><input id="nl-enabled" type="checkbox"><span><strong>Send automatically every week</strong><small>Uses the saved design and the latest published events, fixtures and results.</small></span></label>
+          <div class="nl-auto-note">Save your changes to update the schedule. Your text and images stay in the design until you edit or remove them. Empty automatic sections are left out of the email.</div>
+        </section>
+        <section class="nl-card">
+          <div class="nl-card-heading"><span class="nl-step">◎</span><div><h3>The people who hear from you</h3><p>Your subscriber list lives here at WOVCC.</p></div></div>
+          <div class="nl-audience-breakdown"><div><strong id="nl-audience-active">—</strong><span>Subscribed</span></div><div><strong id="nl-audience-unsubscribed">—</strong><span>Unsubscribed</span></div><div><strong id="nl-audience-bounced">—</strong><span>Bounced</span></div></div>
+          <p id="nl-import-status" class="nl-hint">Import your existing Mailchimp audience, including unsubscribes and bounced addresses.</p>
+          <button type="button" id="nl-import" class="nl-button nl-button-outline">Import from Mailchimp</button>
+          <p class="nl-hint">Imports the list without sending an email. New website signups and unsubscribe requests are saved here automatically.</p>
+        </section>
+        <section class="nl-card nl-plan-card">
+          <div class="nl-card-heading"><span class="nl-step">✉</span><div><h3>Make room in the outbox</h3><p>The newsletter shares Brevo with your account emails.</p></div></div>
+          <div class="nl-form-row"><label class="nl-field">Your current Brevo plan<select id="nl-plan"><option value="300">Free · 300 emails per day</option><option value="0">Paid · no daily sending cap</option></select></label><label class="nl-field">Daily reserve for other emails<input id="nl-reserve" type="number" min="0" max="100"></label></div>
+          <p id="nl-budget-detail" class="nl-auto-note"></p>
+          <p class="nl-hint">Selecting a plan here does not change your Brevo subscription. Choose Paid after upgrading your account. Brevo’s monthly allowance still applies. Daily usage shown here counts emails submitted by this website.</p>
+          <a href="https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan" target="_blank" rel="noopener noreferrer" class="nl-text-link">Check Brevo’s current free plan limits ↗</a>
+        </section>
+      </div>
+    </div>
+
+    <div id="nl-history" class="nl-workspace-panel" hidden>
+      <section class="nl-card"><div class="nl-history-heading"><div><h3>Every edition, accounted for</h3><p class="nl-hint">Queued editions and the number of emails accepted by Brevo.</p></div><button type="button" id="nl-refresh-history" class="nl-button nl-button-outline">Refresh</button></div><div id="nl-history-list" class="nl-history-list"></div></section>
+    </div>
+    <input id="nl-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  </div>
+</div>

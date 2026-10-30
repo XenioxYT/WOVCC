@@ -14,6 +14,7 @@ import logging
 import argparse
 from datetime import datetime
 from signup_logger import send_weekly_report
+from newsletter_service import run_newsletter_tick
 
 # Configure logging
 logging.basicConfig(
@@ -68,6 +69,10 @@ def main():
     try:
         while True:
             schedule.run_pending()
+            try:
+                run_newsletter_tick()
+            except Exception:
+                logger.exception('Newsletter scheduler tick failed; it will be checked again next minute')
             time.sleep(60)  # Check every minute
     except KeyboardInterrupt:
         logger.info("\n" + "=" * 60)

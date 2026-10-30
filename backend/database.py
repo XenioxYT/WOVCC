@@ -3,10 +3,10 @@ WOVCC Database Models and Connection
 SQLite database for user management
 """
 
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, Numeric
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Text, ForeignKey, Numeric, UniqueConstraint
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 import logging
 
@@ -545,6 +545,87 @@ class ScrapedData(Base):
         db_session.commit()
         
         return data_row
+
+
+def newsletter_utc_now():
+    """UTC timestamps for the newsletter's existing timezone-naive database columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class NewsletterSubscriber(Base):
+    """The club's own audience, including explicit unsubscribe/bounce suppressions."""
+    __tablename__ = 'newsletter_subscribers'
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), nullable=False, unique=True, index=True)
+    name = Column(String(255), nullable=False, default='')
+    status = Column(String(24), nullable=False, default='active', index=True)
+    source = Column(String(32), nullable=False, default='website')
+    consent_at = Column(DateTime, nullable=True)
+    unsubscribed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=newsletter_utc_now)
+    updated_at = Column(DateTime, nullable=False, default=newsletter_utc_now, onupdate=newsletter_utc_now)
+
+
+class NewsletterSettings(Base):
+    """One reusable newsletter design and one weekly schedule, in club local time."""
+    __tablename__ = 'newsletter_settings'
+
+    id = Column(Integer, primary_key=True, default=1)
+    document = Column(Text, nullable=False, default='{}')
+    enabled = Column(Boolean, nullable=False, default=False)
+    send_weekday = Column(Integer, nullable=False, default=1)  # Monday = 0
+    send_time = Column(String(5), nullable=False, default='10:00')
+    daily_limit = Column(Integer, nullable=False, default=300)  # 0 = paid plan, no daily cap
+    daily_reserve = Column(Integer, nullable=False, default=25)
+    next_send_at = Column(DateTime, nullable=True)  # UTC, unlike Event.date
+    audience_imported_at = Column(DateTime, nullable=True)
+    revision = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime, nullable=False, default=newsletter_utc_now, onupdate=newsletter_utc_now)
+
+
+class NewsletterCampaign(Base):
+    """Immutable email snapshot and delivery totals for a single edition."""
+    __tablename__ = 'newsletter_campaigns'
+
+    id = Column(Integer, primary_key=True)
+    run_key = Column(String(100), nullable=False, unique=True)
+    subject = Column(String(255), nullable=False)
+    html = Column(Text, nullable=False)
+    plain_text = Column(Text, nullable=False)
+    status = Column(String(24), nullable=False, default='queued', index=True)
+    scheduled_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=newsletter_utc_now)
+    completed_at = Column(DateTime, nullable=True)
+    recipient_count = Column(Integer, nullable=False, default=0)
+    sent_count = Column(Integer, nullable=False, default=0)
+    failed_count = Column(Integer, nullable=False, default=0)
+    skipped_count = Column(Integer, nullable=False, default=0)
+    error = Column(String(500), nullable=True)
+
+
+class NewsletterDelivery(Base):
+    """Recipient-level delivery ledger; accepted or uncertain mail is never retried."""
+    __tablename__ = 'newsletter_deliveries'
+    __table_args__ = (UniqueConstraint('campaign_id', 'subscriber_id', name='uq_newsletter_delivery'),)
+
+    id = Column(Integer, primary_key=True)
+    campaign_id = Column(Integer, ForeignKey('newsletter_campaigns.id'), nullable=False, index=True)
+    subscriber_id = Column(Integer, ForeignKey('newsletter_subscribers.id'), nullable=False, index=True)
+    email = Column(String(255), nullable=False)
+    status = Column(String(24), nullable=False, default='pending', index=True)
+    attempted_at = Column(DateTime, nullable=True)
+    sent_at = Column(DateTime, nullable=True, index=True)
+    error = Column(String(500), nullable=True)
+
+
+class EmailSendLog(Base):
+    """Successful SMTP submissions, for estimating the website's daily allowance."""
+    __tablename__ = 'email_send_log'
+
+    id = Column(Integer, primary_key=True)
+    category = Column(String(32), nullable=False, default='transactional')
+    sent_at = Column(DateTime, nullable=False, default=newsletter_utc_now, index=True)
 
 
 def init_db():

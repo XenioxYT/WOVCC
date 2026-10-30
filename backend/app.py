@@ -434,6 +434,7 @@ from routes_api_webhooks import webhooks_api_bp
 from routes_api_contact import contact_bp
 from routes_api_sponsors import sponsors_api_bp
 from routes_api_beer_images import beer_images_api_bp
+from routes_api_newsletter import newsletter_bp
 
 app.register_blueprint(pages_bp)
 app.register_blueprint(cricket_api_bp)
@@ -444,6 +445,7 @@ app.register_blueprint(webhooks_api_bp)
 app.register_blueprint(contact_bp)
 app.register_blueprint(sponsors_api_bp)
 app.register_blueprint(beer_images_api_bp)
+app.register_blueprint(newsletter_bp)
 
 
 # ========================================
@@ -510,7 +512,7 @@ def add_security_headers(response):
         "img-src 'self' data: https://maps.googleapis.com https://*.googleapis.com "
             "https://maps.gstatic.com https://www.play-cricket.com "
             "https://s3-eu-west-1.amazonaws.com; "
-        "frame-src https://www.google.com https://maps.google.com https://www.youtube.com https://player.vimeo.com; "
+        "frame-src 'self' https://www.google.com https://maps.google.com https://www.youtube.com https://player.vimeo.com; "
         "object-src 'none';"
     )
     response.headers['Content-Security-Policy'] = csp

@@ -6,6 +6,11 @@
 
 {% block robots %}noindex, nofollow{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="/styles/vendor/quill-2.0.3.snow.css?v={{ asset_version }}">
+<link rel="stylesheet" href="/styles/admin-newsletter.css?v={{ asset_version }}">
+{% endblock %}
+
 {% block extra_js %}
 <script src="/scripts/api-client.js?v={{ asset_version }}"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"
@@ -674,7 +679,7 @@
 <section class="hero page-hero">
   <div class="hero-content">
     <h1>Admin Panel</h1>
-    <p>Manage live match configuration</p>
+    <p>Manage your club, content and communications</p>
   </div>
 </section>
 
@@ -707,11 +712,14 @@
         <button id="live-matches-tab" class="admin-tab" data-tab="live-matches" role="tab" aria-selected="false" aria-controls="live-matches-tab-content">Live Matches</button>
         <button id="users-tab" class="admin-tab" data-tab="users" role="tab" aria-selected="false" aria-controls="users-tab-content">User Management</button>
         <button id="events-tab" class="admin-tab" data-tab="events" role="tab" aria-selected="false" aria-controls="events-tab-content">Events</button>
+        <button id="newsletter-tab" class="admin-tab" data-tab="newsletter" role="tab" aria-selected="false" aria-controls="newsletter-tab-content">Newsletter</button>
         <button id="sponsors-tab" class="admin-tab" data-tab="sponsors" role="tab" aria-selected="false" aria-controls="sponsors-tab-content">Sponsors</button>
         <button id="beer-images-tab" class="admin-tab" data-tab="beer-images" role="tab" aria-selected="false" aria-controls="beer-images-tab-content">Beer Images</button>
         <button id="content-tab" class="admin-tab" data-tab="content" role="tab" aria-selected="false" aria-controls="content-tab-content">Content</button>
         <button id="help-tab" class="admin-tab" data-tab="help" role="tab" aria-selected="false" aria-controls="help-tab-content">Help</button>
       </nav>
+
+      {% include "admin/newsletter.html" %}
 
       <!-- Dashboard Tab Content -->
       <div id="dashboard-tab-content" class="tab-content">

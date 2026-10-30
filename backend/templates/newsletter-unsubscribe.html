@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}Newsletter preferences | WOVCC{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:620px;padding-top:60px;padding-bottom:60px;text-align:center">
+    {% if invalid %}
+      <h1>This unsubscribe link is invalid</h1>
+      <p style="margin:20px 0">Please use the link in your most recent WOVCC newsletter.</p>
+    {% elif preview %}
+      <h1>This is a newsletter preview</h1>
+      <p style="margin:20px 0">Your subscription hasn’t changed. Live newsletters include a personal unsubscribe link.</p>
+    {% elif done %}
+      <h1>You’re unsubscribed</h1>
+      <p style="margin:20px 0">You won’t receive any more WOVCC newsletters. Your membership and account emails continue as usual.</p>
+      <a href="/" class="btn btn-primary">Back to the club</a>
+    {% else %}
+      <h1>Unsubscribe from club news?</h1>
+      <p style="margin:20px 0">You can stop receiving the WOVCC newsletter here.</p>
+      <form method="post"><button type="submit" class="btn btn-primary">Unsubscribe me</button></form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

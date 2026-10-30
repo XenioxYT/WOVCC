@@ -76,6 +76,8 @@
 
   var adminModulesPromise = null;
   var adminModuleSources = [
+    '/scripts/vendor/quill-2.0.3.js',
+    '/scripts/admin-newsletter.js',
     '/scripts/admin-dashboard.js',
     '/scripts/admin-events.js',
     '/scripts/admin-users.js',
@@ -238,6 +240,9 @@
       }
       if (tabName === 'content' && window.AdminContent && typeof window.AdminContent.loadContentSnippets === 'function') {
         window.AdminContent.loadContentSnippets();
+      }
+      if (tabName === 'newsletter' && window.AdminNewsletter) {
+        window.AdminNewsletter.init();
       }
       if (tabName === 'help' && window.AdminHelp && typeof window.AdminHelp.initChat === 'function') {
         window.AdminHelp.initChat();

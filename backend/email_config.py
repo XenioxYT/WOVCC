@@ -101,7 +101,10 @@ class EmailConfig:
         body_html: str = None,
         from_email: str = None,
         from_name: str = None,
-        reply_to: str = None
+        reply_to: str = None,
+        headers: dict = None,
+        category: str = 'transactional',
+        raise_on_error: bool = False
     ) -> bool:
         """
         Send an email using Brevo SMTP.
@@ -119,6 +122,8 @@ class EmailConfig:
             bool: True if email sent successfully, False otherwise
         """
         if not cls.is_configured():
+            if raise_on_error:
+                raise RuntimeError('SMTP is not configured.')
             logger.error("Cannot send email: SMTP not configured")
             return False
         
@@ -149,15 +154,29 @@ class EmailConfig:
                 if reply_to:
                     msg['Reply-To'] = reply_to
             
+            for key, value in (headers or {}).items():
+                msg[key] = value
+
             # Send email
             with cls.get_smtp_connection() as server:
                 server.send_message(msg)
+
+            # Logging must not turn an accepted message into a failed send.
+            try:
+                from database import SessionLocal, EmailSendLog
+                with SessionLocal() as db:
+                    db.add(EmailSendLog(category=category))
+                    db.commit()
+            except Exception:
+                logger.exception('Could not record the daily email count')
             
             logger.info(f"Email sent successfully to {to_email}: {subject}")
             return True
             
         except Exception as e:
             logger.error(f"Failed to send email to {to_email}: {e}", exc_info=True)
+            if raise_on_error:
+                raise
             return False
     
     @classmethod

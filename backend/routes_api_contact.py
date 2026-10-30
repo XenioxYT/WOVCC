@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify, current_app
 import logging
-from mailchimp import subscribe_to_newsletter, is_mailchimp_configured
+from newsletter_audience import subscribe_to_newsletter
 from email_config import EmailConfig
 
 contact_bp = Blueprint("contact_api", __name__, url_prefix="/api")
@@ -124,7 +124,7 @@ def subscribe_newsletter():
     Expects JSON:
       - email (required): Email address to subscribe
 
-    Subscribes the email to the Mailchimp newsletter list.
+    Saves newsletter consent in the club's own audience.
     """
     try:
         data = request.get_json(silent=True) or {}
@@ -154,22 +154,6 @@ def subscribe_newsletter():
                     }
                 ),
                 400,
-            )
-
-        # Check if Mailchimp is configured
-        if not is_mailchimp_configured():
-            current_app.logger.warning(
-                "Newsletter API: Mailchimp not configured, subscription request for %s ignored",
-                email
-            )
-            return (
-                jsonify(
-                    {
-                        "success": False,
-                        "error": "Newsletter service is not currently available.",
-                    }
-                ),
-                503,
             )
 
         # Attempt to subscribe
@@ -202,6 +186,8 @@ def subscribe_newsletter():
                 500,
             )
 
+    except ValueError as exc:
+        return jsonify(success=False, error=str(exc)), 400
     except Exception as exc:  # noqa: BLE001
         logging.exception("Newsletter API: Unexpected error handling subscription: %s", exc)
         return (
