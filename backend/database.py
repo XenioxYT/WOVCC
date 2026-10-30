@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime, timezone
 import os
 import logging
+import secrets
 
 logger = logging.getLogger(__name__)
 
@@ -561,6 +562,11 @@ class NewsletterSubscriber(Base):
     name = Column(String(255), nullable=False, default='')
     status = Column(String(24), nullable=False, default='active', index=True)
     source = Column(String(32), nullable=False, default='website')
+    batch_index = Column(Integer, nullable=True)
+    suppression_reason = Column(String(500), nullable=True)
+    soft_bounce_count = Column(Integer, nullable=False, default=0)
+    last_bounce_campaign_id = Column(Integer, nullable=True)
+    last_bounce_at = Column(DateTime, nullable=True)
     consent_at = Column(DateTime, nullable=True)
     unsubscribed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=newsletter_utc_now)
@@ -574,10 +580,15 @@ class NewsletterSettings(Base):
     id = Column(Integer, primary_key=True, default=1)
     document = Column(Text, nullable=False, default='{}')
     enabled = Column(Boolean, nullable=False, default=False)
-    send_weekday = Column(Integer, nullable=False, default=1)  # Monday = 0
+    send_weekday = Column(Integer, nullable=False, default=0)  # Monday = 0
     send_time = Column(String(5), nullable=False, default='10:00')
     daily_limit = Column(Integer, nullable=False, default=300)  # 0 = paid plan, no daily cap
     daily_reserve = Column(Integer, nullable=False, default=25)
+    batch_mode = Column(Boolean, nullable=False, default=True)
+    tracking_enabled = Column(Boolean, nullable=False, default=True)
+    audience_cleaned_at = Column(DateTime, nullable=True)
+    mailchimp_disconnected_at = Column(DateTime, nullable=True)
+    webhook_last_event_at = Column(DateTime, nullable=True)
     next_send_at = Column(DateTime, nullable=True)  # UTC, unlike Event.date
     audience_imported_at = Column(DateTime, nullable=True)
     revision = Column(Integer, nullable=False, default=1)
@@ -603,6 +614,10 @@ class NewsletterCampaign(Base):
     skipped_count = Column(Integer, nullable=False, default=0)
     error = Column(String(500), nullable=True)
 
+    next_attempt_at = Column(DateTime, nullable=True, index=True)
+    expires_at = Column(DateTime, nullable=True)
+    tracking_enabled = Column(Boolean, nullable=False, default=True)
+
 
 class NewsletterDelivery(Base):
     """Recipient-level delivery ledger; accepted or uncertain mail is never retried."""
@@ -617,6 +632,74 @@ class NewsletterDelivery(Base):
     attempted_at = Column(DateTime, nullable=True)
     sent_at = Column(DateTime, nullable=True, index=True)
     error = Column(String(500), nullable=True)
+    tracking_token = Column(String(64), nullable=True, unique=True, index=True,
+                            default=lambda: secrets.token_urlsafe(24))
+    provider_status = Column(String(32), nullable=False, default='pending')
+    delivered_at = Column(DateTime, nullable=True)
+    bounced_at = Column(DateTime, nullable=True)
+    first_opened_at = Column(DateTime, nullable=True)
+    last_opened_at = Column(DateTime, nullable=True)
+    open_count = Column(Integer, nullable=False, default=0)
+    first_clicked_at = Column(DateTime, nullable=True)
+    click_count = Column(Integer, nullable=False, default=0)
+    attempt_count = Column(Integer, nullable=False, default=0)
+    batch_index = Column(Integer, nullable=True)
+    not_before = Column(DateTime, nullable=True, index=True)
+    send_by = Column(DateTime, nullable=True)
+
+
+class NewsletterContactSource(Base):
+    """Complete imported contact records, retained after the provider is disconnected."""
+    __tablename__ = 'newsletter_contact_sources'
+    __table_args__ = (UniqueConstraint('audience_id', 'contact_id', name='uq_newsletter_contact_source'),)
+    id = Column(Integer, primary_key=True)
+    subscriber_id = Column(Integer, ForeignKey('newsletter_subscribers.id'), nullable=True, index=True)
+    audience_id = Column(String(80), nullable=False)
+    audience_name = Column(String(255), nullable=False)
+    contact_id = Column(String(100), nullable=False)
+    original_status = Column(String(32), nullable=False)
+    record_json = Column(Text, nullable=False)
+    imported_at = Column(DateTime, nullable=False, default=newsletter_utc_now)
+
+
+class NewsletterLegacyCampaign(Base):
+    """Historical campaign reports imported once; no live Mailchimp connection."""
+    __tablename__ = 'newsletter_legacy_campaigns'
+    id = Column(Integer, primary_key=True)
+    provider_id = Column(String(100), nullable=False, unique=True)
+    subject = Column(String(255), nullable=False)
+    sent_at = Column(DateTime, nullable=True, index=True)
+    recipient_count = Column(Integer, nullable=False, default=0)
+    delivered_count = Column(Integer, nullable=False, default=0)
+    unique_opens = Column(Integer, nullable=False, default=0)
+    total_opens = Column(Integer, nullable=False, default=0)
+    unique_clicks = Column(Integer, nullable=False, default=0)
+    total_clicks = Column(Integer, nullable=False, default=0)
+    hard_bounces = Column(Integer, nullable=False, default=0)
+    soft_bounces = Column(Integer, nullable=False, default=0)
+    report_json = Column(Text, nullable=False)
+
+
+class NewsletterProviderEvent(Base):
+    """Deduplicated callback events; SMTP acceptance and final delivery are distinct."""
+    __tablename__ = 'newsletter_provider_events'
+    id = Column(Integer, primary_key=True)
+    delivery_id = Column(Integer, ForeignKey('newsletter_deliveries.id'), nullable=False, index=True)
+    event_key = Column(String(64), nullable=False, unique=True)
+    kind = Column(String(32), nullable=False)
+    occurred_at = Column(DateTime, nullable=False)
+
+
+class NewsletterReadSession(Base):
+    """Active time on the web edition only; inbox reading duration is unavailable."""
+    __tablename__ = 'newsletter_read_sessions'
+    id = Column(Integer, primary_key=True)
+    delivery_id = Column(Integer, ForeignKey('newsletter_deliveries.id'), nullable=False, index=True)
+    session_key = Column(String(36), nullable=False)
+    active_seconds = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, nullable=False, default=newsletter_utc_now)
+    last_seen_at = Column(DateTime, nullable=False, default=newsletter_utc_now)
+    __table_args__ = (UniqueConstraint('delivery_id', 'session_key', name='uq_newsletter_read_session'),)
 
 
 class EmailSendLog(Base):

@@ -30,7 +30,7 @@ docker-compose exec web alembic upgrade head
 
 * Contact form with automated email notifications.
 
-* Newsletter subscription integration with Mailchimp.
+* Locally managed newsletters, fixed weekday groups, contact hygiene and engagement statistics.
 
 ## Technology Stack
 
@@ -40,7 +40,7 @@ docker-compose exec web alembic upgrade head
 
 * **Frontend:** HTML5, CSS3, Vanilla JavaScript (ES6+)
 
-* **APIs & Integrations:** Stripe (Payments), Mailchimp (Newsletter), Brevo (SMTP), OpenAI (AI Help)
+* **APIs & Integrations:** Stripe (Payments), Brevo (SMTP), OpenAI (AI Help)
 
 * **Deployment:** Docker, Docker Compose, Nginx (as reverse proxy)
 
@@ -55,7 +55,8 @@ WOVCC/
 │   ├── scraper.py         \# Play-Cricket web scraper
 │   ├── auth.py            \# JWT and password hashing utilities
 │   ├── stripe\_config.py   \# Stripe payment integration
-│   ├── mailchimp.py       \# Mailchimp integration
+│   ├── newsletter_audience.py \# Local newsletter contacts and consent
+│   ├── newsletter_service.py  \# Newsletter generation and scheduled delivery
 │   ├── email\_config.py    \# SMTP email configuration
 │   ├── routes\_*.py        \# API endpoint blueprints (auth, admin, events)
 │   ├── templates/         \# HTML templates (index, join, admin, etc.)
@@ -163,7 +164,7 @@ All configuration is managed via environment variables loaded from `backend/.env
 
 * `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`: For sending emails.
 
-* `MAILCHIMP_API_KEY`, `MAILCHIMP_LIST_ID`: For newsletter subscriptions.
+* Newsletter contacts and historical campaign statistics are stored locally. See [the newsletter guide](docs/NEWSLETTER.md) for scheduling, tracking and delivery callbacks.
 
 * `OPENAI_API_KEY`: For the admin help assistant.
 

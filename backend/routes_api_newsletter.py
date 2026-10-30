@@ -3,23 +3,32 @@
 from __future__ import annotations
 
 import io
+import base64
+import csv
+import hmac
 import json
 import re
 from datetime import date
 from functools import wraps
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
+from urllib.parse import urlsplit
 
-import requests
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, Response, current_app, jsonify, render_template, request, redirect
+from bs4 import BeautifulSoup
 from itsdangerous import BadSignature
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from auth import require_admin
 from database import (SessionLocal, NewsletterCampaign, NewsletterDelivery,
-                      NewsletterSubscriber, NewsletterSettings)
+                      NewsletterSubscriber, NewsletterSettings, NewsletterContactSource,
+                      NewsletterReadSession)
 from email_config import EmailConfig, SITE_BASE_URL
-from newsletter_audience import import_mailchimp_audience, set_subscription
+from newsletter_audience import set_subscription, assign_batch_groups
+from sqlalchemy import func
+from newsletter_analytics import (stats_response, provider_setup, record_open, record_click,
+                                  token_serializer, webhook_secret, apply_provider_event, campaign_metrics)
+from newsletter_cleanup import clean_audience
 from newsletter_content import UNSUBSCRIBE_PLACEHOLDER, bounded_integer, validate_document
 from newsletter_service import (audience_capacity, campaign_dict, get_settings,
                                 issue_day, next_send_time, queue_campaign,
@@ -60,7 +69,13 @@ def workspace_response(db, settings):
     history = db.query(NewsletterCampaign).order_by(NewsletterCampaign.id.desc()).limit(12).all()
     return {'success': True, 'settings': settings_dict(settings),
             'capacity': audience_capacity(db, settings), 'edition_date': issue_day(settings).isoformat(),
-            'history': [campaign_dict(campaign) for campaign in history]}
+            'history': [campaign_dict(campaign) | {'stats': campaign_metrics(db, campaign)} for campaign in history],
+            'provider': provider_setup(settings),
+            'imported_contacts': db.query(NewsletterContactSource).count(),
+            'groups': [{'group': group, 'weekday': (settings.send_weekday + group) % 7, 'contacts': count}
+                       for group, count in db.query(NewsletterSubscriber.batch_index, func.count(NewsletterSubscriber.id))
+                       .filter(NewsletterSubscriber.status == 'active', NewsletterSubscriber.batch_index.is_not(None))
+                       .group_by(NewsletterSubscriber.batch_index).order_by(NewsletterSubscriber.batch_index).all()]}
 
 
 @newsletter_bp.route('/api/admin/newsletter', methods=['GET'])
@@ -77,6 +92,8 @@ def get_workspace(user):
 @admin_write
 def save_workspace(user):
     payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        raise ValueError('Use a valid newsletter settings object.')
     document = validate_document(payload.get('document'))
     weekday = bounded_integer(payload.get('send_weekday'), 0, 6, 'Send day')
     clock = payload.get('send_time', '')
@@ -89,6 +106,10 @@ def save_workspace(user):
     if type(daily_limit) is not int or daily_limit not in (0, 300):
         raise ValueError('Choose the Brevo plan you currently have.')
     reserve = bounded_integer(payload.get('daily_reserve', 25), 0, 100, 'Daily email reserve')
+    batch_mode = payload.get('batch_mode', True)
+    tracking_enabled = payload.get('tracking_enabled', True)
+    if type(batch_mode) is not bool or type(tracking_enabled) is not bool:
+        raise ValueError('Batching and engagement tracking must be true or false.')
     with SessionLocal() as db:
         settings = db.query(NewsletterSettings).filter_by(id=1).with_for_update().one()
         if payload.get('revision') != settings.revision:
@@ -98,6 +119,9 @@ def save_workspace(user):
         settings.document = json.dumps(document)
         settings.send_weekday, settings.send_time = weekday, clock
         settings.daily_limit, settings.daily_reserve = daily_limit, reserve
+        settings.batch_mode, settings.tracking_enabled = batch_mode, tracking_enabled
+        if batch_mode:
+            assign_batch_groups(db, settings)
         if enabled:
             capacity = audience_capacity(db, settings)
             if not capacity['can_send']:
@@ -173,7 +197,7 @@ def change_campaign(user, campaign_id, action):
         campaign = db.query(NewsletterCampaign).filter_by(id=campaign_id).with_for_update().first()
         if not campaign:
             return jsonify(success=False, error='Edition not found.'), 404
-        if campaign.status not in ('queued', 'sending', 'paused'):
+        if campaign.status not in ('queued', 'sending', 'waiting', 'paused'):
             raise ValueError('This edition has already finished.')
         if action == 'cancel':
             campaign.status = 'cancelled'
@@ -190,27 +214,196 @@ def change_campaign(user, campaign_id, action):
                 NewsletterDelivery.status.in_(['pending', 'failed']),
             ).count()
             capacity = audience_capacity(db, settings)
-            if capacity['available_today'] is not None and remaining > capacity['available_today']:
+            if not settings.batch_mode and capacity['available_today'] is not None and remaining > capacity['available_today']:
                 raise ValueError('There is not enough daily allowance to finish this edition today.')
             db.query(NewsletterDelivery).filter_by(campaign_id=campaign.id, status='failed').update({'status': 'pending'})
             campaign.status, campaign.error, campaign.failed_count = 'queued', None, 0
+            campaign.next_attempt_at = None
         db.commit()
         return jsonify(success=True, campaign=campaign_dict(campaign))
 
 
-@newsletter_bp.route('/api/admin/newsletter/import-mailchimp', methods=['POST'])
+@newsletter_bp.route('/api/admin/newsletter/stats')
+@require_admin
+def newsletter_stats(user):
+    with SessionLocal() as db:
+        return jsonify(success=True, **stats_response(db, request.args.get('edition')))
+
+
+@newsletter_bp.route('/api/admin/newsletter/provider')
+@require_admin
+def get_provider_setup(user):
+    with SessionLocal() as db:
+        return jsonify(success=True, **provider_setup(get_settings(db), reveal_secret=True))
+
+
+@newsletter_bp.route('/api/admin/newsletter/audience')
+@require_admin
+def list_audience(user):
+    with SessionLocal() as db:
+        query = db.query(NewsletterSubscriber)
+        status = request.args.get('status', '')
+        if status:
+            query = query.filter_by(status=status)
+        search = request.args.get('q', '').strip()[:150]
+        if search:
+            # Escape wildcard characters; user input remains a bound parameter.
+            pattern = '%' + search.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+            query = query.filter(NewsletterSubscriber.email.ilike(pattern, escape='\\') |
+                                 NewsletterSubscriber.name.ilike(pattern, escape='\\'))
+        try:
+            page = max(1, int(request.args.get('page', 1)))
+        except ValueError as exc:
+            raise ValueError('Choose a valid audience page.') from exc
+        total = query.count()
+        rows = query.order_by(NewsletterSubscriber.email).offset((page - 1) * 30).limit(30).all()
+        settings = get_settings(db)
+        return jsonify(success=True, total=total, page=page, contacts=[{
+            'id': row.id, 'email': row.email, 'name': row.name, 'status': row.status,
+            'reason': row.suppression_reason, 'source': row.source,
+            'send_weekday': (settings.send_weekday + row.batch_index) % 7 if row.batch_index is not None else None,
+        } for row in rows])
+
+
+@newsletter_bp.route('/api/admin/newsletter/audience/clean', methods=['POST'])
 @require_admin
 @admin_write
-def import_audience(user):
-    try:
-        with SessionLocal() as db:
-            settings = get_settings(db)
-            result = import_mailchimp_audience(db)
+def clean_contacts(user):
+    with SessionLocal() as db:
+        result = clean_audience(db)
+        db.commit()
+        return jsonify(success=True, cleanup=result, capacity=audience_capacity(db, get_settings(db)))
+
+
+@newsletter_bp.route('/api/admin/newsletter/audience/export')
+@require_admin
+def export_contacts(user):
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['Email', 'Name', 'Status', 'Reason', 'Weekly day', 'Source'])
+    def safe_cell(value):
+        value = str(value or '')
+        return "'" + value if value.startswith(('=', '+', '-', '@', '\t', '\r')) else value
+    with SessionLocal() as db:
+        settings = get_settings(db)
+        days = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
+        for row in db.query(NewsletterSubscriber).order_by(NewsletterSubscriber.email):
+            day = days[(settings.send_weekday + row.batch_index) % 7] if row.batch_index is not None else ''
+            writer.writerow([safe_cell(value) for value in (row.email, row.name, row.status, row.suppression_reason, day, row.source)])
+    return Response(output.getvalue(), mimetype='text/csv', headers={
+        'Content-Disposition': 'attachment; filename="wovcc-newsletter-contacts.csv"'})
+
+
+_PIXEL = base64.b64decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')
+
+
+def tracked_delivery(db, token):
+    if not re.fullmatch(r'[\w-]{20,64}', token):
+        return None
+    delivery = db.query(NewsletterDelivery).filter_by(tracking_token=token).first()
+    if not delivery or delivery.sent_at is None:
+        return None
+    campaign = db.get(NewsletterCampaign, delivery.campaign_id)
+    return delivery if campaign and campaign.tracking_enabled else None
+
+
+@newsletter_bp.route('/newsletter/open/<token>.gif')
+def open_pixel(token):
+    with SessionLocal() as db:
+        delivery = tracked_delivery(db, token)
+        if delivery:
+            record_open(db, delivery)
             db.commit()
-            return jsonify(**workspace_response(db, settings), imported=result)
-    except requests.RequestException:
-        current_app.logger.exception('Mailchimp audience import failed')
-        return jsonify(success=False, error='Mailchimp could not be reached. The audience was not changed.'), 502
+    return Response(_PIXEL, mimetype='image/gif', headers={'Cache-Control': 'no-store, private, max-age=0'})
+
+
+@newsletter_bp.route('/newsletter/click/<token>')
+def clicked_link(token):
+    try:
+        payload = token_serializer().loads(token)
+        target = payload.get('url', '')
+        if urlsplit(target).scheme not in ('http', 'https'):
+            raise ValueError('Invalid newsletter link.')
+    except (BadSignature, AttributeError) as exc:
+        raise ValueError('Invalid newsletter link.') from exc
+    with SessionLocal() as db:
+        delivery = tracked_delivery(db, str(payload.get('delivery', '')))
+        if not delivery:
+            return 'This newsletter link is unavailable.', 404
+        record_click(db, delivery)
+        db.commit()
+    return redirect(target, code=302)
+
+
+@newsletter_bp.route('/newsletter/read/<token>')
+def read_online(token):
+    from newsletter_service import unsubscribe_url
+    with SessionLocal() as db:
+        delivery = tracked_delivery(db, token)
+        if not delivery:
+            return 'This newsletter edition is unavailable.', 404
+        campaign = db.get(NewsletterCampaign, delivery.campaign_id)
+        soup = BeautifulSoup(campaign.html.replace(UNSUBSCRIBE_PLACEHOLDER, unsubscribe_url(
+            db.get(NewsletterSubscriber, delivery.subscriber_id))), 'html.parser')
+        body = soup.body
+        body['data-reading-url'] = f'/api/newsletter/reading/{token}'
+        notice = soup.new_tag('p', style='font:12px Arial,sans-serif;text-align:center;padding:12px;color:#456b60')
+        notice.string = 'Online edition · Active reading time on this page is included in club newsletter statistics.'
+        body.insert(0, notice)
+        script = soup.new_tag('script', src='/scripts/newsletter-reader.js?v=1')
+        body.append(script)
+        return Response(str(soup), mimetype='text/html', headers={'Referrer-Policy': 'no-referrer'})
+
+
+@newsletter_bp.route('/api/newsletter/reading/<token>', methods=['POST'])
+def reading_heartbeat(token):
+    if request.headers.get('Sec-Fetch-Site') == 'cross-site':
+        return '', 403
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return '', 400
+    try:
+        session_key = str(UUID(str(payload.get('session_key', ''))))
+        seconds = bounded_integer(payload.get('active_seconds'), 0, 1800, 'Reading duration')
+    except (TypeError, ValueError):
+        return '', 400
+    with SessionLocal() as db:
+        delivery = tracked_delivery(db, token)
+        if not delivery:
+            return '', 404
+        session = db.query(NewsletterReadSession).filter_by(delivery_id=delivery.id, session_key=session_key).first()
+        now = utc_now()
+        if session is None:
+            session = NewsletterReadSession(delivery_id=delivery.id, session_key=session_key,
+                                             active_seconds=0, created_at=now, last_seen_at=now)
+            db.add(session)
+        else:
+            elapsed = max(0, int((now - session.last_seen_at).total_seconds()))
+            increment = max(0, min(seconds - session.active_seconds, elapsed + 2, 30))
+            session.active_seconds = min(1800, session.active_seconds + increment,
+                                         max(0, int((now - session.created_at).total_seconds()) + 2))
+            session.last_seen_at = now
+        db.commit()
+    return '', 204
+
+
+@newsletter_bp.route('/api/newsletter/brevo-events', methods=['POST'])
+def brevo_events():
+    supplied = request.headers.get('X-WOVCC-Webhook-Token', '')
+    if not supplied and request.headers.get('Authorization', '').startswith('Bearer '):
+        supplied = request.headers['Authorization'][7:]
+    if not hmac.compare_digest(supplied, webhook_secret()):
+        return '', 403
+    if request.content_length and request.content_length > 1024 * 1024:
+        return '', 413
+    payload = request.get_json(silent=True)
+    events = payload if isinstance(payload, list) else [payload]
+    if len(events) > 200 or any(not isinstance(event, dict) for event in events):
+        return '', 400
+    with SessionLocal() as db:
+        applied = sum(apply_provider_event(db, event) for event in events)
+        db.commit()
+    return jsonify(success=True, applied=applied)
 
 
 @newsletter_bp.route('/api/admin/newsletter/images', methods=['POST'])

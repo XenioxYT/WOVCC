@@ -11,3 +11,4 @@ __pycache__
 wovcc.db
 wovcc.db-journal*
 venv
+private-migration

@@ -871,3 +871,172 @@
     transition: none !important;
   }
 }
+
+.nl-provider-details {
+  border-top: 1px solid #dfe7de;
+  margin-top: 22px;
+  padding-top: 18px;
+  font-size: 12px;
+}
+.nl-provider-details summary {
+  cursor: pointer;
+  color: #1a5f5f;
+  font-weight: 600;
+}
+.nl-provider-details .nl-button {
+  margin-top: 12px;
+}
+.nl-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 24px;
+}
+.nl-metric-card {
+  border: 1px solid #dfe8df;
+  border-radius: 10px;
+  background: #f5f8f4;
+  padding: 20px 16px;
+  min-width: 0;
+}
+.nl-metric-card strong {
+  display: block;
+  color: #1a5f5f;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.8px;
+  margin: 10px 0 7px;
+  overflow-wrap: anywhere;
+}
+.nl-metric-card small {
+  display: block;
+  font-size: 10px;
+  color: #7c8b76;
+  line-height: 1.8;
+}
+.nl-trend-card {
+  margin-top: 20px;
+}
+.nl-stats-trend {
+  margin-top: 20px;
+  display: grid;
+  gap: 16px;
+}
+.nl-trend-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(80px, 1fr) 48px;
+  gap: 16px;
+  align-items: center;
+}
+.nl-trend-row strong {
+  font-size: 12px;
+  display: block;
+  color: #34563b;
+}
+.nl-trend-row small {
+  display: block;
+  font-size: 9px;
+  color: #84917d;
+  margin-top: 3px;
+}
+.nl-trend-row > span {
+  font-size: 12px;
+  color: #527149;
+  text-align: right;
+}
+.nl-trend-track {
+  height: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #edf1e8;
+}
+.nl-trend-track span {
+  display: block;
+  height: 100%;
+  background: #60916d;
+  border-radius: 8px;
+}
+.nl-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nl-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 22px;
+}
+.nl-audience-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 11px;
+}
+.nl-audience-table th {
+  color: #8a9882;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 12px 10px;
+  border-bottom: 1px solid #dfe6d9;
+}
+.nl-audience-table td {
+  padding: 14px 10px;
+  border-bottom: 1px solid #ecf0e8;
+  color: #6f8164;
+  vertical-align: top;
+  line-height: 1.8;
+}
+.nl-audience-table td:first-child {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+.nl-audience-table strong {
+  display: block;
+  color: #3f5d38;
+  font-weight: 500;
+}
+.nl-audience-table small {
+  display: block;
+  color: #92a088;
+  font-size: 10px;
+}
+.nl-contact-status {
+  white-space: nowrap;
+  font-size: 10px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  background: #f0f4eb;
+  color: #657d56;
+}
+.nl-contact-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 20px;
+}
+@media (max-width: 760px) {
+  .nl-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .nl-metric-card {
+    padding: 15px 12px;
+  }
+  .nl-metric-card strong {
+    font-size: 24px;
+  }
+  .nl-trend-row {
+    grid-template-columns: minmax(0, 1fr) 50px;
+    gap: 10px;
+  }
+  .nl-trend-track {
+    display: none;
+  }
+  .nl-audience-table {
+    min-width: 620px;
+  }
+  .nl-history-heading {
+    flex-wrap: wrap;
+  }
+}

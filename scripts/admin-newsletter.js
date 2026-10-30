@@ -76,13 +76,26 @@
     const { active, used_today: used, smtp_configured: smtp } = state.capacity;
     const limit = state.settings.daily_limit;
     const available = limit
-      ? Math.max(0, limit - state.settings.daily_reserve - used)
+      ? Math.max(
+          0,
+          Math.min(
+            limit -
+              state.settings.daily_reserve -
+              (state.capacity.newsletters_today || 0),
+            limit - used,
+          ),
+        )
       : null;
     return {
       active,
       available,
       smtp,
-      ready: smtp && active > 0 && (available === null || active <= available),
+      ready:
+        smtp &&
+        active > 0 &&
+        (state.settings.batch_mode ||
+          available === null ||
+          active <= available),
     };
   }
 
@@ -95,9 +108,16 @@
     let hint = "This edition will be queued for your active subscribers.";
     if (!capacity.smtp)
       hint = "Brevo SMTP needs configuring before you can send.";
-    else if (!capacity.active) hint = "Import your audience before sending.";
+    else if (!capacity.active)
+      hint = "There are no subscribed contacts available for sending.";
     else if (!capacity.ready)
-      hint = "Your audience needs a paid Brevo plan for a same-day send.";
+      hint = "Enable daily batching to send this edition over several days.";
+    else if (
+      state.settings.batch_mode &&
+      capacity.available !== null &&
+      capacity.active > capacity.available
+    )
+      hint = `Each fixed weekday group will receive one copy, keeping ${state.settings.daily_reserve} daily sends for other mail.`;
     else if (state.dirty)
       hint = "Save your changes before sending this edition.";
     element("nl-send-hint").textContent = hint;
@@ -130,34 +150,63 @@
       ? "Latest content, saved design"
       : "Enable in Schedule & audience";
     const notice = element("nl-capacity-notice");
-    notice.hidden = capacity.ready && state.settings.enabled;
-    if (capacity.available !== null && capacity.active > capacity.available) {
-      notice.innerHTML = `<strong>Your audience has outgrown Brevo Free.</strong> ${capacity.active.toLocaleString()} subscribers need more than the 300 daily email sends on the free plan. Upgrade Brevo to send the full edition on ${weekdays[state.settings.send_weekday]}, then select the paid plan in Schedule &amp; audience.`;
+    notice.hidden =
+      capacity.ready && state.settings.enabled && !state.settings.daily_limit;
+    if (
+      state.settings.batch_mode &&
+      state.settings.daily_limit &&
+      capacity.active
+    ) {
+      const budget = Math.max(
+        1,
+        state.settings.daily_limit - state.settings.daily_reserve,
+      );
+      const days = Math.ceil(capacity.active / budget);
+      notice.innerHTML = `<strong>Fixed weekday groups are ready.</strong> Up to ${budget} newsletter emails per day, with ${state.settings.daily_reserve} sends for other mail. Groups begin on ${weekdays[state.settings.send_weekday]}; each contact keeps the same weekday every week.`;
+    } else if (
+      capacity.available !== null &&
+      capacity.active > capacity.available
+    ) {
+      notice.textContent =
+        "Enable daily batching in Schedule & audience to send this edition within the free daily allowance.";
     } else if (!capacity.smtp) {
       notice.textContent =
         "Brevo SMTP is not configured on the server. You can still design and preview your newsletter.";
     } else if (!capacity.active) {
       notice.textContent =
-        "Start by importing your Mailchimp audience in Schedule & audience. Subscriptions and previous opt-outs will be preserved.";
+        "No active subscribers are available. Review your contacts and their exclusion reasons.";
     } else {
       notice.innerHTML =
-        "<strong>Make it yours, then set it live.</strong> Weekly sending is paused. Review the design and switch on the schedule when you’re ready to move from Mailchimp.";
+        "<strong>Your design is ready for review.</strong> Weekly sending is paused. Enable the schedule when you are ready to send.";
     }
     element("nl-budget-detail").textContent =
       capacity.available === null
         ? `${state.capacity.used_today} emails submitted by this website today. The newsletter will use your Brevo monthly allowance.`
-        : `${state.settings.daily_limit} daily sends − ${state.settings.daily_reserve} reserved for account emails − ${state.capacity.used_today} submitted today = ${capacity.available} available for newsletters.`;
+        : `Daily newsletter cap: ${state.settings.daily_limit - state.settings.daily_reserve}. Reserved for other mail: ${state.settings.daily_reserve}. Submitted today: ${state.capacity.newsletters_today || 0} newsletters and ${state.capacity.other_emails_today || 0} other emails. Available newsletter sends: ${capacity.available}.`;
+    element("nl-group-summary").textContent = (state.groups || []).length
+      ? state.groups
+          .map(
+            (group) =>
+              `${weekdays[(state.settings.send_weekday + group.group) % 7]}: ${group.contacts} contacts`,
+          )
+          .join(" · ")
+      : "Weekly groups are assigned when the audience is saved or the first edition is queued.";
     const imported = state.settings.audience_imported_at;
     element("nl-import-status").textContent = imported
-      ? "Mailchimp audience last imported " +
+      ? `${state.importedContacts || 0} original contact records transferred on ` +
         new Date(imported).toLocaleString("en-GB", {
           timeZone: "Europe/London",
         }) +
         " (UK time)."
-      : "Import your existing Mailchimp audience, including unsubscribes and bounced addresses.";
-    element("nl-import").textContent = imported
-      ? "Refresh Mailchimp audience"
-      : "Import from Mailchimp";
+      : "Your contacts are stored locally by WOVCC.";
+    element("nl-excluded-count").textContent =
+      `${state.capacity.invalid || 0} invalid addresses · ${state.capacity.held || 0} held for review · ${state.capacity.pending || 0} awaiting confirmation.`;
+    element("nl-provider-status").textContent =
+      state.provider && state.provider.connected
+        ? "Delivery callbacks are connected. Latest event: " +
+          new Date(state.provider.last_event_at).toLocaleString("en-GB")
+        : "Delivery callbacks are not connected yet. SMTP acceptance and local engagement statistics are available; final delivery and asynchronous bounces remain unknown.";
+    element("nl-webhook-url").value = state.provider ? state.provider.url : "";
     updateSendState();
   }
 
@@ -360,18 +409,20 @@
     const container = element("nl-history-list");
     if (!state.history.length) {
       container.innerHTML =
-        '<div class="nl-auto-note">Your first edition starts here. Send a test, review the preview and choose when to share it with the club.</div>';
+        '<div class="nl-auto-note">New WOVCC editions will appear here. Historical campaign reports are available under Statistics.</div>';
       return;
     }
     container.innerHTML = state.history
       .map((edition) => {
-        const active = ["queued", "sending", "paused"].includes(edition.status);
+        const active = ["queued", "sending", "waiting", "paused"].includes(
+          edition.status,
+        );
         return `<article class="nl-history-entry">
         <div><h4>${escapeHtml(edition.subject)}</h4><p>${escapeHtml(new Date(edition.created_at).toLocaleString("en-GB", { timeZone: "Europe/London" }))} · ${edition.sent_count} / ${edition.recipient_count} accepted by Brevo${edition.skipped_count ? " · " + edition.skipped_count + " skipped" : ""}</p></div>
         <div class="nl-history-actions"><span class="nl-status">${escapeHtml(edition.status)}</span>
           ${edition.status === "paused" ? `<button type="button" class="nl-button nl-button-outline" data-campaign-id="${edition.id}" data-campaign-action="resume">Resume remaining</button>` : ""}
           ${active ? `<button type="button" class="nl-button nl-button-outline" data-campaign-id="${edition.id}" data-campaign-action="cancel">Cancel</button>` : ""}
-        </div>${edition.error ? `<p class="nl-history-error">${escapeHtml(edition.error)}</p>` : ""}
+        </div>${edition.next_attempt_at ? `<p class="nl-history-error">Next batch: ${escapeHtml(new Date(edition.next_attempt_at).toLocaleString("en-GB", { timeZone: "Europe/London" }))} UK time</p>` : ""}${edition.stats ? `<p class="nl-hint">${edition.stats.unique_opens} estimated unique opens · ${edition.stats.unique_clicks} unique link clicks · ${edition.stats.pending} waiting</p>` : ""}${edition.error ? `<p class="nl-history-error">${escapeHtml(edition.error)}</p>` : ""}
       </article>`;
       })
       .join("");
@@ -381,10 +432,134 @@
     const payload = await api();
     state.capacity = payload.capacity;
     state.history = payload.history;
+    state.provider = payload.provider;
+    state.importedContacts = payload.imported_contacts;
+    state.groups = payload.groups;
     // Keep unsaved form values and their original revision for conflict detection.
     if (!state.dirty) state.settings = payload.settings;
     renderHistory();
     renderOverview();
+  }
+
+  function durationLabel(seconds) {
+    if (seconds == null) return "—";
+    return seconds >= 60
+      ? `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+      : `${seconds}s`;
+  }
+
+  async function refreshStats() {
+    const chosen = element("nl-stats-edition").value;
+    const payload = await api(
+      "/stats" + (chosen ? "?edition=" + encodeURIComponent(chosen) : ""),
+    );
+    element("nl-stats-edition").innerHTML = payload.editions
+      .map(
+        (edition) =>
+          `<option value="${escapeHtml(edition.id)}">${escapeHtml(edition.date ? new Date(edition.date).toLocaleDateString("en-GB") : "")} · ${escapeHtml(edition.subject)} (${escapeHtml(edition.source)})</option>`,
+      )
+      .join("");
+    if (payload.selected) element("nl-stats-edition").value = payload.selected;
+    const metrics = payload.metrics;
+    if (!metrics) {
+      element("nl-stats-source").textContent =
+        "Statistics appear after an edition is sent or historical reports are imported.";
+      element("nl-stats-cards").innerHTML = "";
+      element("nl-stats-trend").innerHTML = "";
+      return;
+    }
+    element("nl-stats-source").textContent =
+      `${metrics.source} · ${metrics.recipients} recipients · ${metrics.sent_at ? new Date(metrics.sent_at).toLocaleString("en-GB") : ""}`;
+    const cards = [
+      [
+        "Accepted for sending",
+        metrics.accepted.toLocaleString(),
+        "SMTP submissions",
+      ],
+      [
+        "Confirmed delivered",
+        metrics.source === "WOVCC" &&
+        !(state.provider && state.provider.connected)
+          ? "—"
+          : metrics.delivered.toLocaleString(),
+        metrics.source === "WOVCC" &&
+        !(state.provider && state.provider.connected)
+          ? "Connect delivery callbacks to see this"
+          : `${metrics.delivery_unknown} outcomes awaiting confirmation`,
+      ],
+      [
+        "Estimated unique opens",
+        metrics.unique_opens.toLocaleString(),
+        `${metrics.open_rate}% recorded open rate`,
+      ],
+      [
+        "Unique link clicks",
+        metrics.unique_clicks.toLocaleString(),
+        `${metrics.click_rate}% recorded click rate`,
+      ],
+      [
+        "Permanent bounces",
+        metrics.hard_bounces.toLocaleString(),
+        "Known invalid recipients excluded",
+      ],
+      [
+        "Waiting recipients",
+        metrics.pending.toLocaleString(),
+        "Assigned weekday or scheduled retry",
+      ],
+      [
+        "Online reading time",
+        durationLabel(metrics.average_online_seconds),
+        `${metrics.online_sessions} measured active online visits`,
+      ],
+      [
+        "Time inside the inbox",
+        "Unavailable",
+        "Email clients do not expose reading duration",
+      ],
+    ];
+    element("nl-stats-cards").innerHTML = cards
+      .map(
+        ([label, value, detail]) =>
+          `<div class="nl-metric-card"><span class="nl-label">${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></div>`,
+      )
+      .join("");
+    element("nl-stats-trend").innerHTML = payload.recent
+      .map(
+        (edition) =>
+          `<div class="nl-trend-row"><div><strong>${escapeHtml(edition.subject)}</strong><small>${escapeHtml(edition.source)} · ${edition.unique_opens} estimated opens · ${edition.unique_clicks} link clicks</small></div><div class="nl-trend-track"><span style="width:${Math.max(0, Math.min(100, Number(edition.open_rate)))}%"></span></div><span>${edition.open_rate}%</span></div>`,
+      )
+      .join("");
+  }
+
+  async function refreshContacts(reset = false) {
+    if (reset) state.contactPage = 1;
+    const query = new URLSearchParams({
+      page: String(state.contactPage || 1),
+      status: element("nl-contact-status").value,
+      q: element("nl-contact-search").value,
+    });
+    const payload = await api("/audience?" + query.toString());
+    const names = {
+      active: "Subscribed",
+      unsubscribed: "Unsubscribed",
+      bounced: "Permanent bounce",
+      invalid: "Invalid address",
+      held: "Held for review",
+      pending: "Awaiting confirmation",
+    };
+    element("nl-contact-rows").innerHTML = payload.contacts.length
+      ? payload.contacts
+          .map(
+            (contact) =>
+              `<tr><td><strong>${escapeHtml(contact.email)}</strong><small>${escapeHtml(contact.name)}</small></td><td><span class="nl-contact-status">${escapeHtml(names[contact.status] || contact.status)}</span></td><td>${contact.send_weekday == null ? "—" : weekdays[contact.send_weekday]}</td><td>${escapeHtml(contact.reason || "Opted in to club news.")}</td></tr>`,
+          )
+          .join("")
+      : '<tr><td colspan="4">No matching contacts.</td></tr>';
+    element("nl-contact-page").textContent =
+      `Page ${payload.page} of ${Math.max(1, Math.ceil(payload.total / 30))} · ${payload.total} contacts`;
+    element("nl-contacts-prev").disabled = payload.page <= 1;
+    element("nl-contacts-next").disabled = payload.page * 30 >= payload.total;
   }
 
   function chooseImage(target) {
@@ -600,6 +775,16 @@
       markDirty();
       renderOverview();
     });
+    for (const [id, key] of [
+      ["nl-batch-mode", "batch_mode"],
+      ["nl-tracking-enabled", "tracking_enabled"],
+    ]) {
+      element(id).addEventListener("change", (event) => {
+        state.settings[key] = event.target.checked;
+        markDirty();
+        renderOverview();
+      });
+    }
     element("nl-save").addEventListener("click", saveDraft);
     element("nl-refresh-preview").addEventListener("click", refreshPreview);
     element("nl-edition-date").addEventListener("change", schedulePreview);
@@ -621,7 +806,13 @@
     }
     state.root.querySelectorAll("[data-nl-tab]").forEach((button) => {
       button.addEventListener("click", () => {
-        for (const name of ["compose", "schedule", "history"])
+        for (const name of [
+          "compose",
+          "schedule",
+          "stats",
+          "audience",
+          "history",
+        ])
           element("nl-" + name).hidden = name !== button.dataset.nlTab;
         state.root.querySelectorAll("[data-nl-tab]").forEach((tab) => {
           tab.classList.toggle("is-active", tab === button);
@@ -629,6 +820,10 @@
         });
         if (button.dataset.nlTab === "history")
           refreshHistory().catch((error) => feedback(error.message, true));
+        if (button.dataset.nlTab === "stats")
+          refreshStats().catch((error) => feedback(error.message, true));
+        if (button.dataset.nlTab === "audience")
+          refreshContacts().catch((error) => feedback(error.message, true));
       });
     });
     element("nl-section-list").addEventListener("click", (event) => {
@@ -719,7 +914,7 @@
     element("nl-send").addEventListener("click", async () => {
       if (
         !window.confirm(
-          `Send this edition to ${state.capacity.active} WOVCC subscribers? This will queue the newsletter for delivery.`,
+          `Queue this edition for ${state.capacity.active} WOVCC subscribers? Fixed groups will receive it on their assigned weekday, starting ${weekdays[state.settings.send_weekday]}.`,
         )
       )
         return;
@@ -740,19 +935,68 @@
       state.sending = false;
       updateSendState();
     });
-    element("nl-import").addEventListener("click", () =>
-      withBusy(element("nl-import"), "Importing…", async () => {
-        const payload = await api("/import-mailchimp", {
-          method: "POST",
-          body: "{}",
-        });
-        state.capacity = payload.capacity;
-        state.settings.audience_imported_at =
-          payload.settings.audience_imported_at;
-        renderOverview();
-        feedback(
-          `Audience imported. ${payload.capacity.active} active subscribers; previous opt-outs and bounced addresses preserved.`,
+    element("nl-refresh-stats").addEventListener("click", () =>
+      withBusy(element("nl-refresh-stats"), "Refreshing…", refreshStats),
+    );
+    element("nl-stats-edition").addEventListener("change", () =>
+      refreshStats().catch((error) => feedback(error.message, true)),
+    );
+    element("nl-contact-status").addEventListener("change", () =>
+      refreshContacts(true).catch((error) => feedback(error.message, true)),
+    );
+    element("nl-contact-search").addEventListener("input", () => {
+      clearTimeout(state.contactTimer);
+      state.contactTimer = setTimeout(
+        () =>
+          refreshContacts(true).catch((error) => feedback(error.message, true)),
+        350,
+      );
+    });
+    for (const [id, step] of [
+      ["nl-contacts-prev", -1],
+      ["nl-contacts-next", 1],
+    ]) {
+      element(id).addEventListener("click", () => {
+        state.contactPage = (state.contactPage || 1) + step;
+        refreshContacts().catch((error) => feedback(error.message, true));
+      });
+    }
+    element("nl-clean-contacts").addEventListener("click", () =>
+      withBusy(
+        element("nl-clean-contacts"),
+        "Checking addresses…",
+        async () => {
+          const payload = await api("/audience/clean", {
+            method: "POST",
+            body: "{}",
+          });
+          state.capacity = payload.capacity;
+          element("nl-cleanup-result").textContent =
+            `Checked ${payload.cleanup.checked} active addresses. ${payload.cleanup.newly_excluded} newly excluded. ${payload.cleanup.unknown_domains} domains could not be checked and were left unchanged.`;
+          renderOverview();
+          await refreshContacts(true);
+        },
+      ),
+    );
+    element("nl-export-contacts").addEventListener("click", () =>
+      withBusy(element("nl-export-contacts"), "Exporting…", async () => {
+        const response = await window.WOVCCAuth.authenticatedFetch(
+          "/admin/newsletter/audience/export",
         );
+        if (!response.ok) throw new Error("Contacts could not be exported.");
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "wovcc-newsletter-contacts.csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }),
+    );
+    element("nl-reveal-webhook").addEventListener("click", () =>
+      withBusy(element("nl-reveal-webhook"), "Loading…", async () => {
+        const payload = await api("/provider");
+        element("nl-webhook-secret").type = "text";
+        element("nl-webhook-secret").value = payload.header_value;
       }),
     );
     element("nl-refresh-history").addEventListener("click", () =>
@@ -800,6 +1044,9 @@
       state.document = payload.settings.document;
       state.capacity = payload.capacity;
       state.history = payload.history;
+      state.provider = payload.provider;
+      state.importedContacts = payload.imported_contacts;
+      state.groups = payload.groups;
       state.selectedId = state.document.sections[0].id;
       state.ready = true;
       element("nl-subject").value = state.document.subject;
@@ -808,6 +1055,8 @@
       element("nl-weekday").value = state.settings.send_weekday;
       element("nl-send-time").value = state.settings.send_time;
       element("nl-enabled").checked = state.settings.enabled;
+      element("nl-batch-mode").checked = state.settings.batch_mode;
+      element("nl-tracking-enabled").checked = state.settings.tracking_enabled;
       element("nl-plan").value = state.settings.daily_limit;
       element("nl-reserve").value = state.settings.daily_reserve;
       element("nl-edition-date").value = payload.edition_date;
@@ -830,8 +1079,12 @@
         if (
           state.root.isConnected &&
           document.visibilityState === "visible" &&
-          state.history.some((edition) =>
-            ["queued", "sending"].includes(edition.status),
+          state.history.some(
+            (edition) =>
+              ["queued", "sending"].includes(edition.status) ||
+              (edition.status === "waiting" &&
+                (!edition.next_attempt_at ||
+                  Date.parse(edition.next_attempt_at) <= Date.now())),
           )
         ) {
           refreshHistory().catch((error) =>

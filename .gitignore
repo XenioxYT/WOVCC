@@ -85,3 +85,4 @@ test-*.html
 backend/scraped_data.json
 sponsors/*
 assets/sponsors/*
+private-migration/

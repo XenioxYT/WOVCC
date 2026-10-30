@@ -14,7 +14,7 @@
 
     <div id="nl-feedback" class="nl-feedback" role="status" hidden></div>
     <div class="nl-overview">
-      <div><span class="nl-label">NEXT SCHEDULED EDITION</span><strong id="nl-next-date">—</strong><span id="nl-next-time">Tuesday · 10:00 · UK time</span></div>
+      <div><span class="nl-label">NEXT SCHEDULED EDITION</span><strong id="nl-next-date">—</strong><span id="nl-next-time">Monday · 10:00 · UK time</span></div>
       <div><span class="nl-label">YOUR AUDIENCE</span><strong><span id="nl-audience-count">—</span> <small>subscribers</small></strong><span>Only opted-in, active email addresses</span></div>
       <div><span class="nl-label">DELIVERY</span><strong id="nl-delivery-state">Paused</strong><span id="nl-delivery-detail">Ready when you are</span></div>
     </div>
@@ -23,6 +23,8 @@
     <nav class="nl-workspace-tabs" aria-label="Newsletter workspace">
       <button type="button" class="is-active" data-nl-tab="compose" aria-pressed="true">Compose your edition</button>
       <button type="button" data-nl-tab="schedule" aria-pressed="false">Schedule &amp; audience</button>
+      <button type="button" data-nl-tab="stats" aria-pressed="false">Statistics</button>
+      <button type="button" data-nl-tab="audience" aria-pressed="false">Manage contacts</button>
       <button type="button" data-nl-tab="history" aria-pressed="false">Send history</button>
     </nav>
 
@@ -99,7 +101,7 @@
             <div id="nl-preview-surface" class="nl-preview-surface"><iframe id="nl-preview-frame" title="Newsletter email preview" sandbox="allow-same-origin"></iframe></div>
             <div class="nl-preview-footer"><span id="nl-preview-status" role="status">Building your preview…</span><button type="button" id="nl-refresh-preview">Refresh</button></div>
           </section>
-          <div class="nl-send-card"><div><h3>Give it a final look</h3><p>Send a test to your admin email, then send this edition when you’re ready.</p></div><button type="button" id="nl-test" class="nl-button nl-button-outline">Send me a test</button><button type="button" id="nl-send" class="nl-button nl-button-primary" disabled>Send this edition</button><p id="nl-send-hint" class="nl-hint"></p></div>
+          <div class="nl-send-card"><div><h3>Give it a final look</h3><p>Send a test to your admin email, then queue the edition for its assigned weekday groups.</p></div><button type="button" id="nl-test" class="nl-button nl-button-outline">Send me a test</button><button type="button" id="nl-send" class="nl-button nl-button-primary" disabled>Queue edition</button><p id="nl-send-hint" class="nl-hint"></p></div>
         </aside>
       </div>
     </div>
@@ -116,18 +118,51 @@
         <section class="nl-card">
           <div class="nl-card-heading"><span class="nl-step">◎</span><div><h3>The people who hear from you</h3><p>Your subscriber list lives here at WOVCC.</p></div></div>
           <div class="nl-audience-breakdown"><div><strong id="nl-audience-active">—</strong><span>Subscribed</span></div><div><strong id="nl-audience-unsubscribed">—</strong><span>Unsubscribed</span></div><div><strong id="nl-audience-bounced">—</strong><span>Bounced</span></div></div>
-          <p id="nl-import-status" class="nl-hint">Import your existing Mailchimp audience, including unsubscribes and bounced addresses.</p>
-          <button type="button" id="nl-import" class="nl-button nl-button-outline">Import from Mailchimp</button>
-          <p class="nl-hint">Imports the list without sending an email. New website signups and unsubscribe requests are saved here automatically.</p>
+          <p id="nl-import-status" class="nl-hint">Your audience is managed locally by WOVCC.</p>
+          <p id="nl-excluded-count" class="nl-hint"></p>
+          <p class="nl-hint">All imported contacts are retained. Unsubscribes, permanent bounces and invalid addresses are excluded from sending.</p>
         </section>
         <section class="nl-card nl-plan-card">
           <div class="nl-card-heading"><span class="nl-step">✉</span><div><h3>Make room in the outbox</h3><p>The newsletter shares Brevo with your account emails.</p></div></div>
           <div class="nl-form-row"><label class="nl-field">Your current Brevo plan<select id="nl-plan"><option value="300">Free · 300 emails per day</option><option value="0">Paid · no daily sending cap</option></select></label><label class="nl-field">Daily reserve for other emails<input id="nl-reserve" type="number" min="0" max="100"></label></div>
           <p id="nl-budget-detail" class="nl-auto-note"></p>
+          <label class="nl-schedule-toggle"><input id="nl-batch-mode" type="checkbox"><span><strong>Use fixed weekday groups</strong><small>Start on the selected day, with each group receiving one copy on the same weekday every week. Existing people keep their assigned day when new contacts join.</small></span></label>
+          <p id="nl-group-summary" class="nl-auto-note"></p>
+          <label class="nl-schedule-toggle"><input id="nl-tracking-enabled" type="checkbox"><span><strong>Record newsletter engagement</strong><small>Estimated opens, link clicks and active reading time in the optional online edition. Inbox reading duration cannot be measured.</small></span></label>
           <p class="nl-hint">Selecting a plan here does not change your Brevo subscription. Choose Paid after upgrading your account. Brevo’s monthly allowance still applies. Daily usage shown here counts emails submitted by this website.</p>
           <a href="https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan" target="_blank" rel="noopener noreferrer" class="nl-text-link">Check Brevo’s current free plan limits ↗</a>
+          <details class="nl-provider-details"><summary>Connect confirmed deliveries and bounce reports</summary>
+            <p id="nl-provider-status" class="nl-hint"></p>
+            <p class="nl-hint">When you have Brevo account access, add a transactional webhook for Delivered, Hard bounce, Soft bounce, Blocked, Spam, Invalid, Deferred and Unsubscribed. Use the URL and authentication header below.</p>
+            <label class="nl-field">Webhook URL<input id="nl-webhook-url" type="text" readonly></label>
+            <label class="nl-field">Authentication header<input value="X-WOVCC-Webhook-Token" type="text" readonly></label>
+            <label class="nl-field">Header value<input id="nl-webhook-secret" type="password" readonly placeholder="Use Reveal to view the authentication value"></label>
+            <button id="nl-reveal-webhook" type="button" class="nl-button nl-button-outline">Reveal webhook authentication</button>
+            <p class="nl-hint">Treat this value as a secret. Open and click statistics work independently of this connection.</p>
+          </details>
         </section>
       </div>
+    </div>
+
+    <div id="nl-stats" class="nl-workspace-panel" hidden>
+      <section class="nl-card">
+        <div class="nl-history-heading"><div><h3>How the club is reading</h3><p class="nl-hint">Engagement for new editions and historical reports imported from Mailchimp.</p></div><button id="nl-refresh-stats" type="button" class="nl-button nl-button-outline">Refresh statistics</button></div>
+        <label class="nl-field">Choose an edition<select id="nl-stats-edition"></select></label>
+        <p id="nl-stats-source" class="nl-hint"></p>
+        <div id="nl-stats-cards" class="nl-stats-grid"></div>
+        <div class="nl-auto-note"><strong>What these numbers mean</strong><br>Estimated opens count tracking-image loads. Image blocking can hide opens, while privacy features and security scanners can load images or links automatically. Time inside an email inbox is unavailable. Online reading time measures active visits to “Read this edition online” and is shown separately.</div>
+      </section>
+      <section class="nl-card nl-trend-card"><h3>Recent edition engagement</h3><div id="nl-stats-trend" class="nl-stats-trend"></div></section>
+    </div>
+
+    <div id="nl-audience" class="nl-workspace-panel" hidden>
+      <section class="nl-card">
+        <div class="nl-history-heading"><div><h3>A healthier mailing list</h3><p class="nl-hint">Review contacts and exclusion reasons. Cleaning preserves records and previous opt-outs.</p></div><div class="nl-contact-actions"><button id="nl-export-contacts" type="button" class="nl-button nl-button-outline">Export contacts</button><button id="nl-clean-contacts" type="button" class="nl-button nl-button-primary">Check email addresses</button></div></div>
+        <div class="nl-form-row"><label class="nl-field">Search contacts<input id="nl-contact-search" type="search" placeholder="Email address or name"></label><label class="nl-field">Contact status<select id="nl-contact-status"><option value="">All contacts</option><option value="active">Subscribed</option><option value="unsubscribed">Unsubscribed</option><option value="bounced">Permanent bounce</option><option value="invalid">Invalid address</option><option value="held">Held for review</option><option value="pending">Awaiting confirmation</option></select></label></div>
+        <p id="nl-cleanup-result" class="nl-auto-note">Permanent bounces and invalid addresses are excluded. Temporary failures are retried; repeated failures are held for review. Addresses are not deleted or silently corrected.</p>
+        <div class="nl-table-wrap"><table class="nl-audience-table"><thead><tr><th scope="col">Contact</th><th scope="col">Status</th><th scope="col">Weekly day</th><th scope="col">Notes</th></tr></thead><tbody id="nl-contact-rows"></tbody></table></div>
+        <div class="nl-contact-pagination"><button id="nl-contacts-prev" type="button" class="nl-button nl-button-outline">Previous</button><span id="nl-contact-page" class="nl-hint"></span><button id="nl-contacts-next" type="button" class="nl-button nl-button-outline">Next</button></div>
+      </section>
     </div>
 
     <div id="nl-history" class="nl-workspace-panel" hidden>

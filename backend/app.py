@@ -520,7 +520,7 @@ def add_security_headers(response):
     if not DEBUG and request.is_secure:
         response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
     # Referrer policy
-    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     # Permissions policy
     response.headers['Permissions-Policy'] = 'geolocation=(), microphone=(), camera=()'
     return response

@@ -20,6 +20,7 @@ from sqlalchemy.pool import StaticPool
 import database
 import newsletter_audience as audience
 import newsletter_service as service
+from newsletter_migration import import_snapshot
 import routes_api_newsletter as routes
 from auth import generate_token
 import routes_api_auth as account_routes
@@ -48,7 +49,9 @@ def setup(monkeypatch):
         db.add_all([admin, member])
         db.flush()
         admin_id, member_id = admin.id, member.id
-        service.get_settings(db)
+        settings = service.get_settings(db)
+        settings.batch_mode = False  # Existing single-day delivery contracts.
+        settings.send_weekday = 1
         db.commit()
     app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / 'templates'))
     app.config['TESTING'] = True
@@ -149,27 +152,25 @@ def test_empty_generated_sections_are_omitted(setup):
         assert 'The latest results' not in rendered['html']
 
 
-def test_mailchimp_import_preserves_suppressions_and_local_opt_outs(setup, monkeypatch):
-    monkeypatch.setenv('MAILCHIMP_API_KEY', 'test-us1')
-    monkeypatch.setenv('MAILCHIMP_LIST_ID', 'test-list')
+def test_offline_import_preserves_suppressions_and_local_opt_outs(setup):
     members = [{'email_address': email, 'status': status, 'merge_fields': {}}
                for email, status in [('active@example.com', 'subscribed'),
                                      ('out@example.com', 'unsubscribed'),
                                      ('bad@example.com', 'cleaned'),
                                      ('local-out@example.com', 'subscribed')]]
-    http = SimpleNamespace(get=lambda *args, **kwargs: SimpleNamespace(
-        raise_for_status=lambda: None, json=lambda: {'members': members, 'total_items': 4}))
+    snapshot = {'schema_version': 1, 'audiences': [{
+        'audience': {'id': 'club', 'name': 'Club newsletter'}, 'members': members}]}
     with setup.db() as db:
         add_subscriber(db, 'local-out@example.com', 'unsubscribed', 'unsubscribe')
         db.add(User(name='Old flag', email='out@example.com', password_hash='unused', newsletter=True))
         db.commit()
-        result = audience.import_mailchimp_audience(db, http=http)
+        result = import_snapshot(db, snapshot)
         db.commit()
-        assert result['active'] == 1
+        assert result['statuses']['active'] == 1
         assert db.query(NewsletterSubscriber).filter_by(email='bad@example.com').one().status == 'bounced'
         assert db.query(NewsletterSubscriber).filter_by(email='local-out@example.com').one().status == 'unsubscribed'
         assert db.query(User).filter_by(email='out@example.com').one().newsletter is False
-        audience.import_mailchimp_audience(db, http=http)
+        import_snapshot(db, snapshot)
         db.commit()
         assert db.query(NewsletterSubscriber).count() == 4
 
@@ -196,7 +197,7 @@ def test_daily_capacity_reserves_transactional_mail(setup):
         db.add(EmailSendLog(category='transactional'))
         db.commit()
         capacity = service.audience_capacity(db, settings)
-        assert capacity['available_today'] == 274
+        assert capacity['available_today'] == 275
         assert not capacity['can_send']
         with pytest.raises(ValueError):
             service.queue_campaign(db, settings, default_document(), date(2026, 11, 3))

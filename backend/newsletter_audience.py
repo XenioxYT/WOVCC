@@ -1,10 +1,7 @@
-"""Local newsletter consent and a read-only migration of the Mailchimp audience."""
+"""Local newsletter consent and suppression. No external audience provider is used."""
 
 from __future__ import annotations
 
-import os
-
-import requests
 from email_validator import validate_email, EmailNotValidError
 from sqlalchemy import func
 
@@ -26,7 +23,7 @@ def set_subscription(db, email, subscribed, name='', source='website'):
         subscriber = NewsletterSubscriber(email=email, name=(name or '')[:255], source=source)
         db.add(subscriber)
     # A known bounced address needs correcting, not another attempt at the same mailbox.
-    if subscribed and subscriber.status == 'bounced':
+    if subscribed and subscriber.status in ('bounced', 'invalid'):
         raise ValueError('This address could not receive mail. Please use another email address.')
     now = newsletter_utc_now()
     subscriber.status = 'active' if subscribed else 'unsubscribed'
@@ -35,13 +32,20 @@ def set_subscription(db, email, subscribed, name='', source='website'):
     if name:
         subscriber.name = name[:255]
     if subscribed:
+        subscriber.suppression_reason = None
+        subscriber.soft_bounce_count = 0
         subscriber.consent_at = now
         subscriber.unsubscribed_at = None
     else:
+        subscriber.suppression_reason = 'Unsubscribed from club news.'
         subscriber.unsubscribed_at = now
     db.query(User).filter(func.lower(User.email) == email).update(
         {User.newsletter: subscribed}, synchronize_session=False,
     )
+    settings = db.get(NewsletterSettings, 1)
+    if subscribed and settings and settings.batch_mode:
+        db.flush()
+        assign_batch_groups(db, settings)
     return subscriber
 
 
@@ -64,68 +68,35 @@ def unsubscribe_from_newsletter(email):
     return {'success': True, 'message': 'You have been unsubscribed.'}
 
 
-def import_mailchimp_audience(db, *, http=requests):
-    """Import all statuses atomically; never resubscribe someone who opted out locally.
+def suppress_subscriber(db, subscriber, status, reason):
+    """Exclude a contact without destroying its consent/import history."""
+    if status not in ('bounced', 'invalid', 'held', 'pending', 'unsubscribed'):
+        raise ValueError('Unknown exclusion status.')
+    subscriber.status = status
+    subscriber.suppression_reason = reason[:500]
+    subscriber.updated_at = newsletter_utc_now()
+    db.query(User).filter(func.lower(User.email) == subscriber.email).update(
+        {User.newsletter: False}, synchronize_session=False,
+    )
 
-    Mailchimp is read only. Pending/unsubscribed/cleaned records are retained as
-    suppressions before account opt-ins are considered, so old flags cannot
-    reactivate an address that previously unsubscribed.
-    """
-    key, list_id = os.getenv('MAILCHIMP_API_KEY'), os.getenv('MAILCHIMP_LIST_ID')
-    if not key or not list_id:
-        raise ValueError('Mailchimp credentials are not configured on the server.')
-    server = key.rsplit('-', 1)[-1]
-    if not server.isalnum():
-        raise ValueError('The Mailchimp server configuration is invalid.')
-    offset, imported, ignored = 0, 0, 0
-    while True:
-        response = http.get(
-            f'https://{server}.api.mailchimp.com/3.0/lists/{list_id}/members',
-            auth=('anystring', key), timeout=30,
-            params={'count': 1000, 'offset': offset,
-                    'fields': 'members.email_address,members.status,members.merge_fields,total_items'},
-        )
-        response.raise_for_status()
-        payload = response.json()
-        members = payload.get('members', [])
-        for member in members:
-            try:
-                email = normalize_email(member.get('email_address'))
-            except ValueError:
-                ignored += 1
-                continue
-            existing = db.query(NewsletterSubscriber).filter_by(email=email).first()
-            if existing and existing.source != 'mailchimp':
-                continue
-            fields = member.get('merge_fields', {})
-            name = ' '.join(str(fields.get(key, '') or '') for key in ('FNAME', 'LNAME')).strip()
-            status = {'subscribed': 'active', 'cleaned': 'bounced'}.get(member.get('status'), 'unsubscribed')
-            if existing is None:
-                existing = NewsletterSubscriber(email=email, source='mailchimp')
-                db.add(existing)
-            existing.name = name[:255]
-            existing.status = status
-            existing.updated_at = newsletter_utc_now()
-            db.query(User).filter(func.lower(User.email) == email).update(
-                {User.newsletter: status == 'active'}, synchronize_session=False,
-            )
-            if status != 'active':
-                existing.unsubscribed_at = newsletter_utc_now()
-            db.flush()
-            imported += 1
-        offset += len(members)
-        if offset >= payload.get('total_items', offset):
-            break
-        if not members:
-            raise ValueError('Mailchimp returned an incomplete audience. Nothing was imported.')
-    # Only new addresses are seeded from member consent; existing suppressions always win.
-    seed_account_subscribers(db)
-    settings = db.get(NewsletterSettings, 1)
-    if settings:
-        settings.audience_imported_at = newsletter_utc_now()
+
+def assign_batch_groups(db, settings):
+    """Allocate new contacts without changing anyone's existing weekly group."""
     db.flush()
-    return {'imported': imported, 'ignored': ignored,
-            'active': db.query(NewsletterSubscriber).filter_by(status='active').count()}
+    size = max(1, settings.daily_limit - settings.daily_reserve) if settings.daily_limit else 275
+    counts = dict(db.query(NewsletterSubscriber.batch_index, func.count(NewsletterSubscriber.id)).filter(
+        NewsletterSubscriber.batch_index.is_not(None),
+        NewsletterSubscriber.status.notin_(['bounced', 'invalid'])
+    ).group_by(NewsletterSubscriber.batch_index).all())
+    if any(count > size for count in counts.values()):
+        raise ValueError('The existing weekday groups are larger than this daily allowance. Keep enough capacity for their assigned day.')
+    for subscriber in db.query(NewsletterSubscriber).filter_by(status='active', batch_index=None).order_by(NewsletterSubscriber.id):
+        group = next((index for index in range(7) if counts.get(index, 0) < size), None)
+        if group is None:
+            raise ValueError('The weekly groups are full. Increase the sending allowance before adding another group.')
+        subscriber.batch_index = group
+        counts[group] = counts.get(group, 0) + 1
+    db.flush()
 
 
 def seed_account_subscribers(db):
