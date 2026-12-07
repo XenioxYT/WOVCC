@@ -18,36 +18,35 @@
         // Scroll to top immediately when loading admin events
         window.scrollTo(0, 0);
 
-        console.log('loadAdminEvents called');
         try {
             showEventsLoading();
 
             // Fetch all events using server-side pagination to avoid 502 on large datasets.
-            const PER_PAGE = 100;
-            let page = 1;
-            let totalPages = 1;
-            const accumulated = [];
+            // Page 1 reveals the total page count; remaining pages load in parallel.
+            const PER_PAGE = 200; // API maximum
+            const fetchPage = (page) => window.WOVCCAuth.authenticatedFetch(
+                `/events?show_all=true&filter=all&page=${page}&per_page=${PER_PAGE}`
+            ).then((response) => response.json());
 
-            do {
-                console.log(`Fetching events page ${page}/${totalPages}`);
-                const response = await window.WOVCCAuth.authenticatedFetch(
-                    `/events?show_all=true&filter=all&page=${page}&per_page=${PER_PAGE}`
-                );
-                const data = await response.json();
-
+            const first = await fetchPage(1);
+            if (!first.success) {
+                console.error('API returned success:false', first);
+                showEventsError('Failed to load events');
+                return;
+            }
+            const totalPages = first.total_pages || 1;
+            const rest = await Promise.all(
+                Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => fetchPage(i + 2))
+            );
+            for (const data of rest) {
                 if (!data.success) {
                     console.error('API returned success:false', data);
                     showEventsError('Failed to load events');
                     return;
                 }
+            }
 
-                accumulated.push(...data.events);
-                totalPages = data.total_pages || 1;
-                page++;
-            } while (page <= totalPages);
-
-            allEvents = accumulated;
-            console.log('Rendering', allEvents.length, 'events');
+            allEvents = [first, ...rest].flatMap((data) => data.events || []);
             renderAdminEventsList(allEvents);
         } catch (error) {
             console.error('Failed to load events:', error);
@@ -300,7 +299,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    ${list.map(event => createEventRow(event)).join('')}
+                    <!-- Rows are rendered by enableTableSorting below. -->
                   </tbody>
                 </table>
               </div>`;

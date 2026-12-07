@@ -27,8 +27,11 @@ UPLOADS_DIR = os.path.join(BASE_DIR, 'uploads')
 os.makedirs(CACHE_DIR, exist_ok=True)
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
-# TheSportsDB API (V1 - Free tier)
-SPORTSDB_API_BASE = "https://www.thesportsdb.com/api/v1/json/3"
+# TheSportsDB API (V1). The old free key "3" is permanently disabled, so the
+# key is configurable and defaults to the public test key. Team badges are
+# cached on disk, so the API is only hit for previously unseen teams.
+SPORTSDB_API_KEY = os.environ.get("SPORTSDB_API_KEY", "123")
+SPORTSDB_API_BASE = f"https://www.thesportsdb.com/api/v1/json/{SPORTSDB_API_KEY}"
 
 # Font paths - DejaVu for Docker, Inter as fallback for local dev
 FONT_PATHS = {
