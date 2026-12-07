@@ -206,193 +206,171 @@
             this.clearCache();
             return await this._fetchAllData();
         }
+        _formatMatchSummary(summary) {
+            if (!summary) return "";
+            const trimmed = String(summary).trim();
+            // Only normalize ALL-CAPS Play-Cricket summaries to clean sentence case
+            if (trimmed !== trimmed.toUpperCase()) return trimmed;
+            const lower = trimmed.toLowerCase();
+            let formatted = lower.charAt(0).toUpperCase() + lower.slice(1);
+            // Restore common cricket acronyms & club abbreviations
+            formatted = formatted.replace(/\b(cc|xi|wovcc|ecb|ov)\b/gi, (m) => m.toUpperCase());
+            formatted = formatted.replace(/\bu(\d{1,2})s?\b/gi, (m) => "U" + m.slice(1).toLowerCase());
+            // Title-case words before CC
+            formatted = formatted.replace(/([a-z][a-z\x27-]+)(?=\s+(?:[a-z][a-z\x27-]+\s+){0,3}CC\b)/gi, (w) => {
+                if (["by", "on", "of", "the", "and", "in", "for"].includes(w.toLowerCase())) return w.toLowerCase();
+                return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+            });
+            return formatted;
+        }
+        _iconSvg(name) {
+            if (name === "clock") {
+                return `<svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>`;
+            }
+            if (name === "map-pin") {
+                return `<svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>`;
+            }
+            return "";
+        }
+        _renderFormGuide(formGuide) {
+            if (!formGuide || !formGuide.length) return "";
+            let html = `<div class="ui-form-guide"><span class="ui-form-guide__label">Form</span>`;
+            formGuide.forEach(function (f) {
+                const fUpper = String(f).toUpperCase();
+                let cls = "ui-form-pip--n";
+                if (fUpper === "W") cls = "ui-form-pip--w";
+                else if (fUpper === "L") cls = "ui-form-pip--l";
+                else if (fUpper === "D" || fUpper === "T") cls = "ui-form-pip--d";
+                html += `<span class="ui-form-pip ${cls}">${fUpper}</span>`;
+            });
+            html += `</div>`;
+            return html;
+        }
         renderFixturesSkeleton(container, count = 2) {
             if (!container) return;
-            let html = '';
+            let html = "";
             for (let i = 0; i < count; i++) {
-                html += `<div class="fixture-card"><div class="fixture-date-mobile skeleton-loader" style="width:90px;height:13px;border-radius:4px;margin-bottom:12px;"></div><div class="fixture-card-content"><div class="fixture-card-main"><div class="skeleton-loader" style="width:38%;height:13px;border-radius:4px;margin-bottom:10px;"></div><div style="margin-bottom:10px;"><div class="skeleton-loader" style="width:88%;height:15px;border-radius:4px;margin-bottom:6px;"></div><div class="skeleton-loader" style="width:80%;height:15px;border-radius:4px;"></div></div><div style="display:flex;gap:12px;"><div class="skeleton-loader" style="width:65px;height:12px;border-radius:4px;"></div><div class="skeleton-loader" style="width:85px;height:12px;border-radius:4px;"></div></div></div><div class="fixture-date-desktop"><div class="skeleton-loader" style="width:72px;height:13px;border-radius:4px;"></div></div></div></div>`;
+                html += `<div class="fixture-card-link"><div class="fixture-card match-card"><div class="match-card__header"><div class="skeleton-loader" style="width:140px;height:14px;"></div><div class="skeleton-loader" style="width:110px;height:14px;"></div></div><div class="match-card__scores"><div class="skeleton-loader" style="width:76%;height:16px;"></div><div class="skeleton-loader" style="width:68%;height:16px;"></div></div></div></div>`;
             }
             container.innerHTML = html;
         }
         renderResultsSkeleton(container, count = 2) {
             if (!container) return;
-            let html = '';
+            let html = "";
             for (let i = 0; i < count; i++) {
-                html += `<div class="result-card"><div class="fixture-date-mobile skeleton-loader" style="width:90px;height:13px;border-radius:4px;margin-bottom:12px;"></div><div class="fixture-card-content"><div class="fixture-card-main"><div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div class="skeleton-loader" style="width:24px;height:24px;border-radius:50%;flex-shrink:0;"></div><div class="skeleton-loader" style="width:110px;height:13px;border-radius:4px;"></div><div class="skeleton-loader" style="width:45px;height:20px;border-radius:12px;"></div></div><div style="margin-bottom:8px;"><div class="skeleton-loader" style="width:88%;height:14px;border-radius:4px;margin-bottom:6px;"></div><div class="skeleton-loader" style="width:82%;height:14px;border-radius:4px;"></div></div><div class="skeleton-loader" style="width:62%;height:12px;border-radius:4px;"></div></div><div class="fixture-date-desktop"><div class="skeleton-loader" style="width:72px;height:13px;border-radius:4px;"></div></div></div></div>`;
+                html += `<div class="result-card-link"><div class="result-card match-card"><div class="match-card__header"><div class="skeleton-loader" style="width:160px;height:14px;"></div><div class="skeleton-loader" style="width:110px;height:14px;"></div></div><div class="match-card__scores"><div class="skeleton-loader" style="width:82%;height:16px;"></div><div class="skeleton-loader" style="width:74%;height:16px;"></div></div></div></div>`;
             }
             container.innerHTML = html;
         }
-        renderLoadingSpinner(container, message = 'Loading...') {
+        renderLoadingSpinner(container, message = "Loading...") {
             if (!container) return;
             container.innerHTML = `<div class="loading-spinner-container"><div class="skeleton-spinner"></div><span>${message}</span></div>`;
         }
         renderFixtures(fixtures, container, limit = null) {
             if (!container) return;
             if (!fixtures || fixtures.length === 0) {
-                container.innerHTML = `<p style="text-align:center;color:var(--text-light);padding:40px;">No upcoming fixtures found.</p>`;
+                container.innerHTML = `<div class="ui-empty-state">No upcoming fixtures scheduled for this team.</div>`;
                 return;
             }
             const displayFixtures = limit ? fixtures.slice(0, limit) : fixtures;
-            let html = '';
-            displayFixtures.forEach((fixture, index) => {
-                const timeText = fixture.time ? `${fixture.time}` : '';
-                const locationText = fixture.location ? `${fixture.location}` : '';
-                const matchUrlRaw = fixture.match_url || '#';
+            let html = "";
+            displayFixtures.forEach((fixture) => {
+                const timeText = fixture.time ? `${fixture.time}` : "";
+                const locationText = fixture.location ? `${fixture.location}` : "";
+                const matchUrlRaw = fixture.match_url || "#";
                 let matchUrl = matchUrlRaw;
                 let isLiveLink = false;
 
-                // If the match_url already points to a results page, mark as having results
-                if (String(matchUrlRaw).includes('/website/results/')) {
+                if (String(matchUrlRaw).includes("/website/results/")) {
                     isLiveLink = true;
                 } else {
-                    // If it's the legacy match_details?id= pattern, check:
-                    // 1. If we have a result entry in cached data
-                    // 2. If the match has started based on date_iso + time
                     const m = String(matchUrlRaw).match(/match_details\?id=(\d+)/);
                     if (m && m[1]) {
                         const id = m[1];
-                        const hasResult = this.cachedData && Array.isArray(this.cachedData.results) && this.cachedData.results.some(function(r) {
+                        const hasResult = this.cachedData && Array.isArray(this.cachedData.results) && this.cachedData.results.some(function (r) {
                             if (!r || !r.match_url) return false;
                             const ru = String(r.match_url);
                             return ru.includes(`/website/results/${id}`) || ru.endsWith(`/${id}`) || ru.includes(id);
                         });
-                        
-                        // Check if match has started based on date and time
                         let matchHasStarted = false;
-                        if (fixture.date_iso && fixture.time) {
-                            try {
-                                // Parse fixture date and time (time format is "HH:MM")
-                                const dateParts = fixture.date_iso.split('-'); // YYYY-MM-DD
-                                const timeParts = fixture.time.split(':'); // HH:MM
-                                if (dateParts.length === 3 && timeParts.length >= 2) {
-                                    const matchDate = new Date(
-                                        parseInt(dateParts[0], 10),
-                                        parseInt(dateParts[1], 10) - 1, // month is 0-indexed
-                                        parseInt(dateParts[2], 10),
-                                        parseInt(timeParts[0], 10),
-                                        parseInt(timeParts[1], 10)
-                                    );
-                                    const now = new Date();
-                                    matchHasStarted = now >= matchDate;
-                                }
-                            } catch (e) {
-                                // If parsing fails, assume match hasn't started
+                        if (fixture.date_iso) {
+                            const now = new Date();
+                            const timePart = fixture.time ? fixture.time.trim() : "13:00";
+                            const matchDateTime = new Date(`${fixture.date_iso}T${timePart}:00`);
+                            if (!isNaN(matchDateTime.getTime()) && now >= matchDateTime) {
+                                matchHasStarted = true;
                             }
                         }
-                        
                         if (hasResult || matchHasStarted) {
                             matchUrl = `https://wov.play-cricket.com/website/results/${id}`;
                             isLiveLink = true;
                         }
-                        // if no result exists yet and match hasn't started, keep original match_details link and do not show badge
                     }
                 }
 
-                const liveBadgeHtml = isLiveLink ? '<span class="live-badge" title="Live/results available">LIVE</span>' : '';
+                const liveBadgeHtml = isLiveLink
+                    ? `<span class="ui-badge ui-badge--live"><span class="ui-status-dot" aria-hidden="true"></span>Live</span>`
+                    : "";
+                const dateDisplay = fixture.date_str || fixture.date_iso || "";
+                const formGuideHtml = this._renderFormGuide(fixture.form_guide);
+                const metaHtml = (timeText || locationText || formGuideHtml)
+                    ? `<div class="match-card__footer"><div class="match-card__meta-list">${timeText ? `<span class="ui-meta-item ui-tabular">${this._iconSvg("clock")}<span>${timeText}</span></span>` : ""}${locationText ? `<span class="ui-meta-item">${this._iconSvg("map-pin")}<span>${locationText}</span></span>` : ""}</div>${formGuideHtml}</div>`
+                    : "";
 
-                // Render form guides if available (shows recent form going into the match)
-                let formGuideHtml = '';
-                if ((fixture.form_guide_home && fixture.form_guide_home.length > 0) || 
-                    (fixture.form_guide_away && fixture.form_guide_away.length > 0)) {
-                    formGuideHtml = '<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:0.8rem;">';
-                    
-                    if (fixture.form_guide_home && fixture.form_guide_home.length > 0) {
-                        formGuideHtml += '<div style="display:flex;align-items:center;gap:4px;"><span style="color:var(--text-light);min-width:50px;">Home:</span>';
-                        fixture.form_guide_home.forEach(function(f) {
-                            const fUpper = f.toUpperCase();
-                            let formBg = '#e9ecef';
-                            let formColor = '#495057';
-                            if (fUpper === 'W') { formBg = '#28a745'; formColor = '#fff'; }
-                            else if (fUpper === 'L') { formBg = '#dc3545'; formColor = '#fff'; }
-                            else if (fUpper === 'D' || fUpper === 'T') { formBg = '#ffc107'; formColor = '#212529'; }
-                            formGuideHtml += `<span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;font-size:0.65rem;font-weight:700;border-radius:3px;background:${formBg};color:${formColor};">${fUpper}</span>`;
-                        });
-                        formGuideHtml += '</div>';
-                    }
-                    
-                    if (fixture.form_guide_away && fixture.form_guide_away.length > 0) {
-                        formGuideHtml += '<div style="display:flex;align-items:center;gap:4px;"><span style="color:var(--text-light);min-width:50px;">Away:</span>';
-                        fixture.form_guide_away.forEach(function(f) {
-                            const fUpper = f.toUpperCase();
-                            let formBg = '#e9ecef';
-                            let formColor = '#495057';
-                            if (fUpper === 'W') { formBg = '#28a745'; formColor = '#fff'; }
-                            else if (fUpper === 'L') { formBg = '#dc3545'; formColor = '#fff'; }
-                            else if (fUpper === 'D' || fUpper === 'T') { formBg = '#ffc107'; formColor = '#212529'; }
-                            formGuideHtml += `<span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;font-size:0.65rem;font-weight:700;border-radius:3px;background:${formBg};color:${formColor};">${fUpper}</span>`;
-                        });
-                        formGuideHtml += '</div>';
-                    }
-                    
-                    formGuideHtml += '</div>';
-                }
-
-                html += `<a href="${matchUrl}" target="_blank" class="fixture-card-link fixture-item" style="text-decoration:none;color:inherit;display:block;"><div class="fixture-card"><div class="fixture-date-mobile" style="font-weight:600;color:var(--primary-color);margin-bottom:12px;font-size:0.9rem;">${fixture.date_str||fixture.date_iso||''}</div><div class="fixture-card-content"><div class="fixture-card-main"><div style="font-weight:600;color:var(--primary-color);margin-bottom:8px;font-size:0.95rem;">${fixture.team_name_scraping||'Team'}${liveBadgeHtml}</div><div style="color:var(--text-dark);margin-bottom:10px;font-size:1.05rem;font-weight:500;"><div style="margin-bottom:4px;"><span style="font-size:0.85rem;color:var(--text-light);font-weight:400;">Home: </span>${fixture.home_team}</div><div><span style="font-size:0.85rem;color:var(--text-light);font-weight:400;">Away: </span>${fixture.away_team}</div></div>${formGuideHtml}<div style="display:flex;gap:15px;flex-wrap:wrap;font-size:0.85rem;color:var(--text-light);">${timeText?`<div><svg style="width:14px;height:14px;display:inline-block;margin-right:4px;vertical-align:middle;" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"></path></svg>${timeText}</div>`:''}${locationText?`<div><svg style="width:14px;height:14px;display:inline-block;margin-right:4px;vertical-align:middle;" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"></path></svg>${locationText}</div>`:''}</div></div><div class="fixture-date-desktop" style="text-align:right;font-size:0.9rem;color:var(--text-light);white-space:nowrap;"><div style="font-weight:600;color:var(--primary-color);">${fixture.date_str||fixture.date_iso||''}</div></div></div></div></a>`;
+                html += `<a href="${matchUrl}" target="_blank" rel="noopener noreferrer" class="fixture-card-link fixture-item"><article class="fixture-card match-card"><div class="match-card__header"><div class="match-card__team-meta"><span class="match-card__team-name">${fixture.team_name_scraping || "Team"}</span>${liveBadgeHtml}</div><span class="match-card__date">${dateDisplay}</span></div><div class="match-card__scores"><div class="match-card__row"><div class="match-card__side"><span class="match-card__side-tag">Home</span><span>${fixture.home_team}</span></div></div><div class="match-card__row"><div class="match-card__side"><span class="match-card__side-tag">Away</span><span>${fixture.away_team}</span></div></div></div>${metaHtml}</article></a>`;
             });
             container.innerHTML = html;
         }
         renderResults(results, container, limit = null) {
             if (!container) return;
             if (!results || results.length === 0) {
-                container.innerHTML = `<p style="text-align:center;color:var(--text-light);padding:40px;">No recent results found.</p>`;
+                container.innerHTML = `<div class="ui-empty-state">No recent results available for this team.</div>`;
                 return;
             }
             const displayResults = limit ? results.slice(0, limit) : results;
-            let html = '';
-            displayResults.forEach((result, index) => {
-                // Determine result class and label including new states
-                let resultClass = 'draw';
-                let resultLabel = 'Draw';
-                let badgeStyle = 'background:#fff3cd;color:#856404;';
+            let html = "";
+            displayResults.forEach((result) => {
+                let resultClass = "draw";
+                let resultLabel = "Draw";
+                let badgeClass = "ui-badge--draw";
 
                 if (result.is_win) {
-                    resultClass = 'win';
-                    resultLabel = 'Won';
-                    badgeStyle = 'background:#d4edda;color:#155724;';
+                    resultClass = "win";
+                    resultLabel = "Won";
+                    badgeClass = "ui-badge--win";
                 } else if (result.is_loss) {
-                    resultClass = 'loss';
-                    resultLabel = 'Lost';
-                    badgeStyle = 'background:#f8d7da;color:#721c24;';
+                    resultClass = "loss";
+                    resultLabel = "Lost";
+                    badgeClass = "ui-badge--loss";
                 } else if (result.is_abandoned) {
-                    resultClass = 'abandoned';
-                    resultLabel = 'Abd';
-                    badgeStyle = 'background:#e9ecef;color:#495057;';
+                    resultClass = "abandoned";
+                    resultLabel = "Abandoned";
+                    badgeClass = "ui-badge--neutral";
                 } else if (result.is_tied) {
-                    resultClass = 'draw';
-                    resultLabel = 'Tied';
-                    badgeStyle = 'background:#fff3cd;color:#856404;';
+                    resultClass = "draw";
+                    resultLabel = "Tied";
+                    badgeClass = "ui-badge--draw";
                 }
 
-                // Determine opponent logo (show opponent's badge based on which team is Wickersley)
-                const isHome = result.home_team && result.home_team.toLowerCase().includes('wickersley');
+                const isHome = result.home_team && result.home_team.toLowerCase().includes("wickersley");
                 const opponentLogo = isHome ? result.away_logo_url : result.home_logo_url;
-                const logoHtml = opponentLogo 
-                    ? `<img src="${opponentLogo}" class="opponent-logo" style="width:24px;height:24px;border-radius:50%;margin-right:8px;object-fit:contain;background:#fff;border:1px solid var(--border-color);" alt="Opponent">` 
-                    : '';
+                const logoHtml = opponentLogo
+                    ? `<img src="${opponentLogo}" class="opponent-logo match-card__club-logo" alt="Opponent crest">`
+                    : "";
+                const formGuideHtml = this._renderFormGuide(result.form_guide);
+                const summaryText = this._formatMatchSummary(result.summary);
+                const dateDisplay = result.date_str || result.date_iso || "";
+                const matchUrl = result.match_url || "#";
 
-                // Render form guide if available
-                let formGuideHtml = '';
-                if (result.form_guide && result.form_guide.length > 0) {
-                    formGuideHtml = '<div style="display:flex;gap:4px;margin-top:8px;align-items:center;"><span style="font-size:0.75rem;color:var(--text-light);margin-right:4px;">Form:</span>';
-                    result.form_guide.forEach(function(f) {
-                        const fUpper = f.toUpperCase();
-                        let formBg = '#e9ecef';
-                        let formColor = '#495057';
-                        if (fUpper === 'W') { formBg = '#28a745'; formColor = '#fff'; }
-                        else if (fUpper === 'L') { formBg = '#dc3545'; formColor = '#fff'; }
-                        else if (fUpper === 'D' || fUpper === 'T') { formBg = '#ffc107'; formColor = '#212529'; }
-                        formGuideHtml += `<span style="display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;font-size:0.65rem;font-weight:700;border-radius:3px;background:${formBg};color:${formColor};">${fUpper}</span>`;
-                    });
-                    formGuideHtml += '</div>';
-                }
+                const footerHtml = (summaryText || formGuideHtml)
+                    ? `<div class="match-card__footer">${summaryText ? `<span class="match-card__summary">${summaryText}</span>` : "<span></span>"}${formGuideHtml}</div>`
+                    : "";
 
-                const matchUrl = result.match_url || '#';
-                html += `<a href="${matchUrl}" target="_blank" class="result-card-link result-item" style="text-decoration:none;color:inherit;display:block;"><div class="result-card ${resultClass}"><div class="fixture-date-mobile" style="font-weight:600;color:var(--primary-color);margin-bottom:12px;font-size:0.9rem;">${result.date_str||result.date_iso||''}</div><div class="fixture-card-content"><div class="fixture-card-main"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">${logoHtml}<span style="font-weight:600;color:var(--primary-color);font-size:0.95rem;">${result.team_name_scraping||'Team'}</span><span style="font-size:0.8rem;font-weight:600;padding:3px 10px;border-radius:12px;${badgeStyle}">${resultLabel}</span></div><div style="color:var(--text-dark);margin-bottom:8px;font-size:1.05rem;font-weight:500;"><div style="margin-bottom:4px;"><span style="font-size:0.85rem;color:var(--text-light);font-weight:400;">Home: </span>${result.home_team} | ${result.home_score?`<strong>${result.home_score}</strong>`:''}</div><div><span style="font-size:0.85rem;color:var(--text-light);font-weight:400;">Away: </span>${result.away_team} | ${result.away_score?`<strong>${result.away_score}</strong>`:''}</div></div>${result.summary?`<div style="font-size:0.88rem;color:var(--text-light);line-height:1.4;margin-top:4px;">${result.summary}</div>`:''}${formGuideHtml}</div><div class="fixture-date-desktop" style="text-align:right;font-size:0.9rem;color:var(--text-light);white-space:nowrap;"><div style="font-weight:600;color:var(--primary-color);">${result.date_str||result.date_iso||''}</div></div></div></div></a>`;
+                html += `<a href="${matchUrl}" target="_blank" rel="noopener noreferrer" class="result-card-link result-item"><article class="result-card match-card ${resultClass}"><div class="match-card__header"><div class="match-card__team-meta">${logoHtml}<span class="match-card__team-name">${result.team_name_scraping || "Team"}</span><span class="ui-badge ${badgeClass}">${resultLabel}</span></div><span class="match-card__date">${dateDisplay}</span></div><div class="match-card__scores"><div class="match-card__row"><div class="match-card__side"><span class="match-card__side-tag">Home</span><span>${result.home_team}</span></div>${result.home_score ? `<span class="match-card__score">${result.home_score}</span>` : ""}</div><div class="match-card__row"><div class="match-card__side"><span class="match-card__side-tag">Away</span><span>${result.away_team}</span></div>${result.away_score ? `<span class="match-card__score">${result.away_score}</span>` : ""}</div></div>${footerHtml}</article></a>`;
             });
             container.innerHTML = html;
-            // Attach error handlers to opponent logos (CSP-compliant - no inline handlers)
-            container.querySelectorAll('.opponent-logo').forEach(function(img) {
-                img.addEventListener('error', function() { this.src = ''; });
+            container.querySelectorAll(".opponent-logo").forEach(function (img) {
+                img.addEventListener("error", function () { this.style.display = "none"; });
             });
         }
     }

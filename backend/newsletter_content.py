@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup
 from email_config import SITE_BASE_URL
 
 LAYOUTS = ('spotlight', 'classic', 'compact')
-SECTION_TYPES = ('rich_text', 'image', 'events', 'fixtures', 'results')
+SECTION_TYPES = ('rich_text', 'image', 'events', 'fixtures', 'results', 'football_wov_45s', 'football_sunday_league')
 UNSUBSCRIBE_PLACEHOLDER = '__WOVCC_UNSUBSCRIBE_URL__'
 CSS_SANITIZER = CSSSanitizer(allowed_css_properties=[
     'color', 'background-color', 'text-align', 'font-weight', 'font-style',
@@ -52,6 +52,10 @@ def default_document():
              'enabled': True, 'days': 14, 'limit': 6, 'images': False},
             {'id': 'results', 'type': 'results', 'title': 'The latest results',
              'enabled': True, 'days': 7, 'limit': 6, 'images': False},
+            {'id': 'football_sunday_league', 'type': 'football_sunday_league', 'title': 'Wickersley CC FC',
+             'enabled': True, 'days': 7, 'limit': 4, 'images': True, 'show_fixtures': True, 'include_writeup': True, 'custom_html': '', 'custom_only_when_empty': False},
+            {'id': 'football_wov_45s', 'type': 'football_wov_45s', 'title': 'WOV 45s Football',
+             'enabled': True, 'days': 7, 'limit': 4, 'images': False, 'show_fixtures': True, 'include_writeup': False, 'custom_html': '', 'custom_only_when_empty': False},
         ],
     }
 
@@ -178,6 +182,18 @@ def validate_document(raw):
                         width=bounded_integer(section.get('width', 100), 25, 100, 'Image width'))
             if item['alignment'] not in ('left', 'center', 'right'):
                 raise ValueError('Choose a valid image alignment.')
+        elif item['type'] in ('football_wov_45s', 'football_sunday_league'):
+            is_sunday = item['type'] == 'football_sunday_league'
+            custom_html = section.get('custom_html', '')
+            if not isinstance(custom_html, str) or len(custom_html) > 60000:
+                raise ValueError('Keep each custom football writeup below 60,000 characters.')
+            item.update(days=bounded_integer(section.get('days', 7), 1, 60, 'Date range'),
+                        limit=bounded_integer(section.get('limit', 4), 1, 20, 'Item count'),
+                        images=section.get('images', is_sunday) is True,
+                        show_fixtures=section.get('show_fixtures', True) is True,
+                        include_writeup=section.get('include_writeup', is_sunday) is True,
+                        custom_html=sanitize_editor_html(custom_html) if custom_html else '',
+                        custom_only_when_empty=section.get('custom_only_when_empty', False) is True)
         else:
             item.update(days=bounded_integer(section.get('days', 14), 1, 60, 'Date range'),
                         limit=bounded_integer(section.get('limit', 6), 1, 20, 'Item count'),

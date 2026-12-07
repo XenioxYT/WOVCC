@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "components/ui.html" import page_hero %}
 
 {% set event_path = '/events/' ~ (event.slug if event and event.slug else event.id if event else '') %}
 {% set event_url = site_base_url ~ event_path %}
@@ -72,12 +73,7 @@
 
 {% block content %}
 <!-- Minimal Hero -->
-<section class="hero page-hero">
-  <div class="hero-content">
-    <h1>Event Details</h1>
-    <p>What's happening at the club</p>
-  </div>
-</section>
+{{ page_hero("Event Details", "What’s happening at the club", "Club events") }}
 
 {% if event %}
 <!-- Non-executable JSON used only to hydrate the interest button and map. -->

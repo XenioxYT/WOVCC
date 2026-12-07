@@ -192,7 +192,7 @@ def init_cms_content_if_needed():
         },
         {
             'key': 'homepage_about_p4',
-            'content': 'Join WOVCC for just £15 (first year) and enjoy drink discounts, member benefits, and access to exclusive content. Renewals are £10/year. Thank you to all our members, guests and sponsors for making each season a great success.',
+            'content': 'Join WOVCC for just £15 (first year) and enjoy drink discounts, member benefits, and access to exclusive content. Renew in person at the clubhouse when your membership is due. Thank you to all our members, guests and sponsors for making each season a great success.',
             'description': 'Homepage about section - paragraph 4'
         },
         {

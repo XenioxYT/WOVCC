@@ -26,9 +26,9 @@ from itsdangerous import URLSafeSerializer
 from PIL import Image, ImageOps
 from sqlalchemy import func, text
 
-from database import (SessionLocal, engine, EmailSendLog, Event, ScrapedData,
-                      NewsletterCampaign, NewsletterDelivery, NewsletterSettings,
-                      NewsletterSubscriber)
+from database import (SessionLocal, engine, EmailSendLog, Event, FootballScrapedData,
+                      ScrapedData, NewsletterCampaign, NewsletterDelivery,
+                      NewsletterSettings, NewsletterSubscriber)
 from email_config import EmailConfig, SITE_BASE_URL, render_email_template
 from newsletter_content import (OPTIONAL_TEXT_DEFAULTS, UNSUBSCRIBE_PLACEHOLDER,
                                 default_document, safe_url, validate_document)
@@ -165,10 +165,257 @@ def email_image_url(value):
     return f'{SITE_BASE_URL}/uploads/newsletter/{output.name}'
 
 
+def _football_tokens(name):
+    cleaned = re.sub(r'[^a-z0-9]+', ' ', str(name or '').lower()).strip()
+    stop = {'fc', 'cc', 'afc', 'over', 'veterans', 'vets', 'old', 'village', 'wickersley', 'the', 'o45', 'o45s', '45', '45s', 'united', 'athletic', 'mw'}
+    return [tok for tok in cleaned.split() if len(tok) >= 3 and tok not in stop]
+
+
+def _match_facebook_post_to_result(result, fb_posts, used_post_ids):
+    """Match a @JokerWickFC Facebook post to an FA Full-Time result within +/- 4 days."""
+    try:
+        result_day = date.fromisoformat(str(result.get('date_iso', ''))[:10])
+    except ValueError:
+        return None
+    opp = result.get('away_team') if result.get('is_home') else result.get('home_team')
+    opp_tokens = _football_tokens(opp)
+    r_home_score = result.get('home_score')
+    r_away_score = result.get('away_score')
+
+    best_post, best_score = None, 0
+    for post in fb_posts:
+        pid = post.get('post_id')
+        if pid and pid in used_post_ids:
+            continue
+        try:
+            post_day = date.fromisoformat(str(post.get('date_iso', ''))[:10])
+        except ValueError:
+            continue
+        day_diff = (post_day - result_day).days
+        if not (-1 <= day_diff <= 6):
+            continue
+        writeup = post.get('writeup') or {}
+        if not writeup.get('is_match_report'):
+            continue
+        score = 1
+        raw_low = (post.get('raw_text') or '').lower()
+        if opp_tokens and any(tok in raw_low for tok in opp_tokens):
+            score += 10
+        p_hs = writeup.get('parsed_home_score')
+        p_as = writeup.get('parsed_away_score')
+        if r_home_score is not None and r_away_score is not None and p_hs is not None and p_as is not None:
+            if (p_hs, p_as) in ((r_home_score, r_away_score), (r_away_score, r_home_score)):
+                score += 6
+        if day_diff in (0, 1):
+            score += 2
+        min_req = 6 if day_diff > 4 else 3
+        if score >= min_req and score > best_score:
+            best_score, best_post = score, post
+    return best_post
+
+
+def _sanitize_writeup(writeup):
+    if not isinstance(writeup, dict):
+        return None
+    sponsors = []
+    for sp in writeup.get('sponsors') or []:
+        if not isinstance(sp, dict) or not sp.get('name'):
+            continue
+        sponsors.append({'name': str(sp['name']), 'url': safe_url(sp.get('url'))})
+    return {
+        'headline': str(writeup.get('headline') or ''),
+        'scoreline': str(writeup.get('scoreline') or ''),
+        'paragraphs': [str(p) for p in (writeup.get('paragraphs') or []) if p],
+        'mom': str(writeup.get('mom') or ''),
+        'clubhouse_note': str(writeup.get('clubhouse_note') or ''),
+        'sponsors': sponsors,
+    }
+
+
+def _post_images_for_email(post):
+    items = []
+    for img in post.get('images') or []:
+        if not isinstance(img, dict):
+            continue
+        url = email_image_url(img.get('url'))
+        if url:
+            items.append({'url': url, 'alt': str(img.get('alt') or '')[:255]})
+    return items
+
+
+def _normalize_custom_html(raw_html):
+    """Rewrite relative/WebP image URLs in custom HTML and detect whether content is non-empty."""
+    if not raw_html or not isinstance(raw_html, str):
+        return '', False
+    soup = BeautifulSoup(raw_html, 'html.parser')
+    for image in soup.find_all('img'):
+        src = email_image_url(image.get('src'))
+        if src:
+            image['src'] = src
+        else:
+            image.decompose()
+    has_images = bool(soup.find('img'))
+    has_text = bool(soup.get_text(' ', strip=True))
+    if not has_images and not has_text:
+        return '', False
+    return str(soup), True
+
+
+def build_football_section(football_snapshot, item, edition_date):
+    """Build structured results, Facebook match writeups/photos, and upcoming fixtures."""
+    is_sunday = item['type'] == 'football_sunday_league'
+    team_key = 'wickersley_cc_fc' if is_sunday else 'wov_45s'
+    team_data = (football_snapshot.get('teams') or {}).get(team_key) or {}
+    fb_posts = football_snapshot.get('facebook_posts') or []
+    league_name = team_data.get('league_name') or (
+        'Blades Super Draw Sunday Sports League' if is_sunday else 'The Wragg Football League'
+    )
+
+    selected_results = []
+    for match in team_data.get('results') or []:
+        try:
+            day = date.fromisoformat(str(match.get('date_iso', ''))[:10])
+        except ValueError:
+            continue
+        if edition_date - timedelta(days=item['days']) <= day <= edition_date:
+            selected_results.append((day, match))
+    selected_results.sort(key=lambda pair: pair[0], reverse=True)
+
+    used_post_ids = set()
+    items = []
+    for day, match in selected_results[:item['limit']]:
+        entry = {
+            'league': league_name,
+            'competition': match.get('competition') or 'Match',
+            'date': day.strftime('%a %d %b'),
+            'time': match.get('time') or '',
+            'home': match.get('home_team') or '',
+            'away': match.get('away_team') or '',
+            'home_score': match.get('home_score'),
+            'away_score': match.get('away_score'),
+            'score_text': match.get('score_text') or '',
+            'notes': match.get('notes') or '',
+            'is_home': match.get('is_home') is True,
+            'is_win': match.get('is_win') is True,
+            'is_draw': match.get('is_draw') is True,
+            'is_loss': match.get('is_loss') is True,
+            'outcome': match.get('outcome') or 'unknown',
+            'url': safe_url(match.get('match_url')),
+            'facebook_url': '',
+            'images': [],
+            'writeup': None,
+        }
+        if is_sunday and (item.get('include_writeup') or item.get('images')):
+            fb_post = _match_facebook_post_to_result(match, fb_posts, used_post_ids)
+            if fb_post:
+                if fb_post.get('post_id'):
+                    used_post_ids.add(fb_post['post_id'])
+                entry['facebook_url'] = safe_url(fb_post.get('permalink'))
+                if item.get('include_writeup'):
+                    entry['writeup'] = _sanitize_writeup(fb_post.get('writeup'))
+                if item.get('images'):
+                    entry['images'] = _post_images_for_email(fb_post)
+        items.append(entry)
+
+    # Fallback: if Facebook already has a match report in this window before FA Full-Time updates
+    if is_sunday and (item.get('include_writeup') or item.get('images')) and len(items) < item['limit']:
+        for post in fb_posts:
+            if len(items) >= item['limit']:
+                break
+            pid = post.get('post_id')
+            if pid and pid in used_post_ids:
+                continue
+            writeup = post.get('writeup') or {}
+            if not writeup.get('is_match_report'):
+                continue
+            try:
+                post_day = date.fromisoformat(str(post.get('date_iso', ''))[:10])
+            except ValueError:
+                continue
+            if not (edition_date - timedelta(days=item['days']) <= post_day <= edition_date):
+                continue
+            p_home = writeup.get('parsed_home') or 'Wickersley CC'
+            p_away = writeup.get('parsed_away') or ''
+            p_hs = writeup.get('parsed_home_score')
+            p_as = writeup.get('parsed_away_score')
+            is_win = is_draw = is_loss = False
+            outcome = 'unknown'
+            if p_hs is not None and p_as is not None:
+                our_home = 'wickersley' in p_home.lower()
+                our_away = 'wickersley' in p_away.lower()
+                if our_home ^ our_away:
+                    og, ag = (p_hs, p_as) if our_home else (p_as, p_hs)
+                    if og > ag:
+                        is_win, outcome = True, 'won'
+                    elif og == ag:
+                        is_draw, outcome = True, 'draw'
+                    else:
+                        is_loss, outcome = True, 'lost'
+            items.append({
+                'league': league_name,
+                'competition': writeup.get('headline') or 'Match Report',
+                'date': post_day.strftime('%a %d %b'),
+                'time': '',
+                'home': p_home,
+                'away': p_away,
+                'home_score': p_hs,
+                'away_score': p_as,
+                'score_text': f'{p_hs} - {p_as}' if p_hs is not None and p_as is not None else '',
+                'notes': '',
+                'is_home': 'wickersley' in p_home.lower(),
+                'is_win': is_win,
+                'is_draw': is_draw,
+                'is_loss': is_loss,
+                'outcome': outcome,
+                'url': safe_url(team_data.get('url')),
+                'facebook_url': safe_url(post.get('permalink')),
+                'images': _post_images_for_email(post) if item.get('images') else [],
+                'writeup': _sanitize_writeup(writeup) if item.get('include_writeup') else None,
+            })
+            if pid:
+                used_post_ids.add(pid)
+
+    fixtures = []
+    if item.get('show_fixtures', True):
+        selected_fixtures = []
+        for fx in team_data.get('fixtures') or []:
+            try:
+                day = date.fromisoformat(str(fx.get('date_iso', ''))[:10])
+            except ValueError:
+                continue
+            if edition_date <= day < edition_date + timedelta(days=item['days']):
+                selected_fixtures.append((day, fx))
+        selected_fixtures.sort(key=lambda pair: pair[0])
+        for day, fx in selected_fixtures[:2]:
+            fixtures.append({
+                'competition': fx.get('competition') or 'League',
+                'date': day.strftime('%a %d %b'),
+                'time': fx.get('time') or '',
+                'home': fx.get('home_team') or '',
+                'away': fx.get('away_team') or '',
+                'venue': fx.get('venue') or '',
+                'url': safe_url(fx.get('match_url')) or safe_url(team_data.get('url')),
+            })
+
+    custom_html_norm, has_custom = _normalize_custom_html(item.get('custom_html', ''))
+    custom_html_out = ''
+    if has_custom:
+        if item.get('custom_only_when_empty'):
+            has_scraped = any(m.get('writeup') for m in items) if is_sunday else bool(items)
+            if not has_scraped:
+                custom_html_out = custom_html_norm
+        else:
+            custom_html_out = custom_html_norm
+
+    return items, fixtures, custom_html_out
+
+
 def build_sections(db, document, edition_date):
     """Select current, published events and bounded fixture/result date windows."""
     scraped = db.get(ScrapedData, 1)
     snapshot = scraped.to_dict() if scraped else {'fixtures': [], 'results': [], 'last_updated': None}
+    fb_row = db.get(FootballScrapedData, 1)
+    football_snapshot = fb_row.to_dict() if fb_row else {'teams': {}, 'facebook_posts': [], 'last_updated': None, 'last_scrape_success': True}
     sections, counts = [], {}
     for section in document['sections']:
         if not section['enabled']:
@@ -211,6 +458,11 @@ def build_sections(db, document, edition_date):
                 'is_win': match.get('is_win') is True, 'is_loss': match.get('is_loss') is True,
                 'url': safe_url(match.get('match_url')) or f'{SITE_BASE_URL}/matches',
             } for day, match in selected[:item['limit']]]
+        elif kind in ('football_wov_45s', 'football_sunday_league'):
+            fb_items, fb_fixtures, fb_custom_html = build_football_section(football_snapshot, item, edition_date)
+            item['items'] = fb_items
+            item['fixtures'] = fb_fixtures
+            item['custom_html'] = fb_custom_html
         elif kind == 'image':
             item['image_url'] = email_image_url(item['image_url'])
         elif kind == 'rich_text':
@@ -218,19 +470,24 @@ def build_sections(db, document, edition_date):
             for image in soup.find_all('img'):
                 image['src'] = email_image_url(image.get('src'))
             item['html'] = str(soup)
-        if 'items' in item:
+        if kind in ('football_wov_45s', 'football_sunday_league'):
+            total_count = len(item['items']) + len(item['fixtures']) + (1 if item.get('custom_html') else 0)
+            counts[section['id']] = total_count
+            if total_count == 0:
+                continue
+        elif 'items' in item:
             counts[section['id']] = len(item['items'])
             if not item['items']:
                 continue  # Quiet out-of-season sections disappear from the email.
         if kind == 'image' and not item['image_url']:
             continue
         sections.append(item)
-    return sections, counts, snapshot.get('last_updated')
+    return sections, counts, snapshot.get('last_updated'), football_snapshot.get('last_updated'), football_snapshot.get('last_scrape_success')
 
 
 def render_newsletter(db, document, edition_date, *, free_plan=True):
     document = validate_document(document)
-    sections, counts, updated = build_sections(db, document, edition_date)
+    sections, counts, updated, fb_updated, fb_ok = build_sections(db, document, edition_date)
     subject = document['subject'].replace('{date}', edition_date.strftime('%d %B %Y'))
     html = render_email_template(
         'emails/newsletter.html', document=document, sections=sections,
@@ -247,6 +504,7 @@ def render_newsletter(db, document, edition_date, *, free_plan=True):
     plain_text = '\n'.join(line.strip() for line in soup.get_text('\n').splitlines() if line.strip())
     return {'html': html, 'plain_text': plain_text, 'subject': subject,
             'counts': counts, 'cricket_updated_at': updated,
+            'football_updated_at': fb_updated, 'football_scrape_success': fb_ok,
             'edition_date': edition_date.isoformat()}
 
 
@@ -273,36 +531,55 @@ def campaign_dict(campaign):
          'next_attempt_at': iso_utc(campaign.next_attempt_at)}
 
 
-def queue_campaign(db, settings, document, edition_date, *, scheduled_at=None):
-    if settings.batch_mode and edition_date.weekday() != settings.send_weekday:
-        raise ValueError('Choose an edition date matching the weekly start day so each group keeps its assigned weekday.')
-    key = f'edition:{edition_date.isoformat()}'
-    existing = db.query(NewsletterCampaign).filter_by(run_key=key).first()
-    if existing:
-        return existing
+def queue_campaign(db, settings, document, edition_date, *, scheduled_at=None, send_now=False):
+    if not send_now:
+        if settings.batch_mode and edition_date.weekday() != settings.send_weekday:
+            raise ValueError('Choose an edition date matching the weekly start day so each group keeps its assigned weekday.')
+        key = f'edition:{edition_date.isoformat()}'
+        existing = db.query(NewsletterCampaign).filter_by(run_key=key).first()
+        if existing:
+            if existing.status != 'cancelled':
+                return existing
+            existing.run_key = f'{existing.run_key}:cancelled:{existing.id}'[:100]
+            db.flush()
     active = db.query(NewsletterCampaign).filter(NewsletterCampaign.status.in_(['queued', 'sending', 'waiting'])).first()
     if active:
         raise ValueError('An edition is already queued or sending. Wait for it to finish.')
     capacity = audience_capacity(db, settings)
-    if not capacity['can_send']:
+    if send_now:
+        if not EmailConfig.is_configured():
+            raise ValueError('Brevo SMTP is not configured on the server.')
+        if capacity['active'] == 0:
+            raise ValueError('Import your audience or add newsletter subscribers before sending.')
+        if capacity['available_today'] is not None and capacity['available_today'] < 1:
+            raise ValueError('Daily sending allowance has been reached. Switch to the Paid plan in Schedule & audience if you have upgraded Brevo.')
+    elif not capacity['can_send']:
         raise ValueError(' '.join(capacity['problems']))
     rendered = render_newsletter(db, document, edition_date, free_plan=settings.daily_limit != 0)
-    edition_start = datetime.combine(edition_date, time.fromisoformat(settings.send_time), tzinfo=SITE_TIMEZONE).astimezone(timezone.utc).replace(tzinfo=None)
-    scheduled_at = scheduled_at or (edition_start if settings.batch_mode else utc_now())
-    if settings.batch_mode:
-        assign_batch_groups(db, settings)
+    if send_now:
+        now = utc_now()
+        key = f'immediate:{now.strftime("%Y%m%d%H%M%S")}-{secrets.token_hex(4)}'
+        scheduled_at = now
+        expires_at = now + timedelta(days=6, hours=23)
+        use_batch_mode = False
+    else:
+        edition_start = datetime.combine(edition_date, time.fromisoformat(settings.send_time), tzinfo=SITE_TIMEZONE).astimezone(timezone.utc).replace(tzinfo=None)
+        scheduled_at = scheduled_at or (edition_start if (settings.batch_mode or edition_start > utc_now()) else utc_now())
+        if settings.batch_mode:
+            assign_batch_groups(db, settings)
+        expires_at = (next_send_time(settings.send_weekday, settings.send_time, after=edition_start)
+                      if settings.batch_mode else scheduled_at + timedelta(days=6, hours=23))
+        use_batch_mode = settings.batch_mode
     campaign = NewsletterCampaign(run_key=key, subject=rendered['subject'], html=rendered['html'],
                                   plain_text=rendered['plain_text'], scheduled_at=scheduled_at,
-                                  tracking_enabled=settings.tracking_enabled,
-                                  expires_at=next_send_time(settings.send_weekday, settings.send_time, after=edition_start)
-                                  if settings.batch_mode else scheduled_at + timedelta(days=6, hours=23))
+                                  tracking_enabled=settings.tracking_enabled, expires_at=expires_at)
     db.add(campaign)
     db.flush()
     subscribers = db.query(NewsletterSubscriber).filter_by(status='active').order_by(NewsletterSubscriber.id).all()
     campaign.recipient_count = len(subscribers)
     for subscriber in subscribers:
-        group = subscriber.batch_index if settings.batch_mode else 0
-        if settings.batch_mode:
+        group = subscriber.batch_index if use_batch_mode else 0
+        if use_batch_mode:
             start = datetime.combine(edition_date + timedelta(days=group),
                                      time.fromisoformat(settings.send_time), tzinfo=SITE_TIMEZONE)
             end = datetime.combine(edition_date + timedelta(days=group + 1), time.min, tzinfo=SITE_TIMEZONE)

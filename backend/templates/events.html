@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "components/ui.html" import page_hero %}
 
 {% block title %}Events in Wickersley | What's On at WOVCC{% endblock %}
 
@@ -51,12 +52,7 @@
 
 {% block content %}
 <!-- Hero Section -->
-<section class="hero events-hero">
-  <div class="hero-content">
-    <h1>Club Events</h1>
-    <p>What's on at Wickersley Old Village Cricket Club</p>
-  </div>
-</section>
+{{ page_hero("Club Events", "What’s on at Wickersley Old Village Cricket Club", "Northfield Lane, Wickersley", "events-hero") }}
 
 <!-- Intro and filters -->
 <section class="section" style="padding-bottom: 1.5rem;">
@@ -269,9 +265,9 @@
         <p style="color: var(--text-secondary); font-size: 1.05rem; line-height: 1.6; margin: 0;">
           We're planning more exciting events! Follow us on
           <a href="https://www.facebook.com/wickersleyovcc/" target="_blank" rel="noopener"
-            style="color: var(--accent-color); font-weight: 600;">Facebook</a>
+            class="ui-link">Facebook</a>
           or <a href="https://www.instagram.com/wovcc/" target="_blank" rel="noopener"
-            style="color: var(--accent-color); font-weight: 600;">Instagram</a>
+            class="ui-link">Instagram</a>
           to be the first to know.
         </p>
       </div>
@@ -393,7 +389,7 @@
             Hire</h3>
           <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.7; margin: 0;">
             Our club is available for parties, celebrations, and meetings. <a href="/contact"
-              style="color: var(--accent-color); font-weight: 600;">Get in touch</a> to book.
+              class="ui-link">Get in touch</a> to book.
           </p>
         </div>
       </div>

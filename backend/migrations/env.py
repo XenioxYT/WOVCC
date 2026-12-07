@@ -34,6 +34,11 @@ try:
 except ImportError:
     pass
 
+try:
+    from database import FootballScrapedData
+except ImportError:
+    pass
+
 # Alembic Config object
 config = context.config
 

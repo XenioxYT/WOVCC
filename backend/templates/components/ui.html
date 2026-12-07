@@ -1,0 +1,127 @@
+{# Standardized WOVCC UI Components #}
+
+{% macro icon(name, size=18, class_name="") -%}
+<svg class="ui-icon {{ class_name }}" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {%- if name == "calendar" -%}
+  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+  <line x1="16" y1="2" x2="16" y2="6"></line>
+  <line x1="8" y1="2" x2="8" y2="6"></line>
+  <line x1="3" y1="10" x2="21" y2="10"></line>
+  {%- elif name == "clock" -%}
+  <circle cx="12" cy="12" r="9"></circle>
+  <polyline points="12 7 12 12 15.5 14"></polyline>
+  {%- elif name == "map-pin" -%}
+  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+  <circle cx="12" cy="10" r="3"></circle>
+  {%- elif name == "mail" -%}
+  <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+  {%- elif name == "arrow-right" -%}
+  <line x1="5" y1="12" x2="19" y2="12"></line>
+  <polyline points="12 5 19 12 12 19"></polyline>
+  {%- elif name == "chevron-right" -%}
+  <polyline points="9 18 15 12 9 6"></polyline>
+  {%- elif name == "phone" -%}
+  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+  {%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro section_header(title, subtitle=None, eyebrow=None, align="center") -%}
+<header class="ui-section-header ui-section-header--{{ align }}">
+  {% if eyebrow %}
+  <div class="ui-section-eyebrow">{{ eyebrow }}</div>
+  {% endif %}
+  <h2 class="ui-section-title">{{ title }}</h2>
+  <span class="ui-signature-rule" aria-hidden="true"></span>
+  {% if subtitle %}
+  <p class="ui-section-subtitle">{{ subtitle }}</p>
+  {% endif %}
+</header>
+{%- endmacro %}
+
+{% macro page_hero(title, subtitle=None, eyebrow=None, extra_class="", section_id="", title_id="", subtitle_id="") -%}
+<section class="hero page-hero ui-page-hero{% if extra_class %} {{ extra_class }}{% endif %}"{% if section_id %} id="{{ section_id }}"{% endif %}>
+  <div class="container">
+    <div class="hero-content ui-page-hero__content">
+      {% if eyebrow %}<p class="ui-hero-eyebrow" data-hero-stagger="1">{{ eyebrow }}</p>{% endif %}
+      <h1{% if title_id %} id="{{ title_id }}"{% endif %} data-hero-stagger="2">{{ title }}</h1>
+      <span class="ui-signature-rule ui-page-hero__rule" aria-hidden="true" data-hero-stagger="2"></span>
+      {% if subtitle %}<p class="ui-page-hero__subtitle"{% if subtitle_id %} id="{{ subtitle_id }}"{% endif %} data-hero-stagger="3">{{ subtitle }}</p>{% endif %}
+    </div>
+  </div>
+</section>
+{%- endmacro %}
+
+{% macro event_card(event, badge_text=None, is_today=False, heading_tag="h3", featured=False) -%}
+<a href="/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}"
+   class="event-card ui-event-card{% if is_today %} ui-event-card--today{% endif %}{% if featured %} ui-event-card--featured{% endif %}">
+  <div class="ui-event-card__media{% if not event.image_url %} ui-event-card__media--empty{% endif %}">
+    {% if event.image_url %}
+    <img src="{{ event.image_url }}" alt="{{ event.title }}" class="ui-event-card__img" loading="lazy">
+    {% else %}
+    {{ icon("calendar", 32, "ui-event-card__placeholder-icon") }}
+    {% endif %}
+  </div>
+  <div class="ui-event-card__body">
+    <div class="ui-event-card__tags">
+      {% if is_today %}
+      <span class="ui-badge ui-badge--live"><span class="ui-status-dot" aria-hidden="true"></span>Happening today</span>
+      {% endif %}
+      {% if badge_text %}
+      <span class="ui-badge ui-badge--neutral">{{ badge_text }}</span>
+      {% elif event.category %}
+      <span class="ui-badge ui-badge--neutral">{{ event.category }}</span>
+      {% endif %}
+      {% if event.event_status and event.event_status != "scheduled" %}
+      <span class="ui-badge ui-badge--warn">{{ event.event_status|replace("_", " ")|capitalize }}</span>
+      {% endif %}
+    </div>
+    <{{ heading_tag }} class="ui-event-card__title">{{ event.title }}</{{ heading_tag }}>
+    {% if event.short_description %}
+    <p class="ui-event-card__desc">{{ event.short_description[:160] }}{% if event.short_description|length > 160 %}…{% endif %}</p>
+    {% endif %}
+    <div class="ui-event-card__meta">
+      <span class="ui-meta-item">
+        {{ icon("map-pin", 16) }}
+        <span>{{ event.location or "WOVCC Clubhouse" }}</span>
+      </span>
+      {% if event.time %}
+      <span class="ui-meta-item ui-tabular">
+        {{ icon("clock", 16) }}
+        <span>{{ event.time }}</span>
+      </span>
+      {% endif %}
+      {% if event.date_display and not badge_text %}
+      <span class="ui-meta-item ui-tabular">
+        {{ icon("calendar", 16) }}
+        <span>{{ event.date_display }}</span>
+      </span>
+      {% endif %}
+    </div>
+  </div>
+</a>
+{%- endmacro %}
+
+{% macro cta_band(title, text, button_label, button_href, icon_name="mail", secondary_label=None, secondary_href=None) -%}
+<section class="ui-cta-band">
+  <div class="container">
+    <div class="ui-cta-band__inner">
+      <div class="ui-cta-band__copy">
+        <span class="ui-signature-rule ui-signature-rule--light" aria-hidden="true"></span>
+        <h2 class="ui-cta-band__title">{{ title }}</h2>
+        <p class="ui-cta-band__text">{{ text }}</p>
+      </div>
+      <div class="ui-cta-band__actions">
+        <a href="{{ button_href }}" class="btn ui-btn-gold">
+          {% if icon_name %}{{ icon(icon_name, 18) }}{% endif %}
+          <span>{{ button_label }}</span>
+        </a>
+        {% if secondary_label and secondary_href %}
+        <a href="{{ secondary_href }}" class="btn ui-btn-ghost-light">{{ secondary_label }}</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{%- endmacro %}

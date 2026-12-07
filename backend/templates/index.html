@@ -1,12 +1,12 @@
 {% extends "layout.html" %}
+{% from "components/ui.html" import icon, section_header, event_card, cta_band %}
 
 {% block title %}Wickersley Old Village Cricket Club | WOVCC{% endblock %}
 
 {% block description %}Wickersley Old Village Cricket Club (WOVCC) - Community cricket club in Rotherham, South
 Yorkshire. Offering ECB Premier League Cricket, Women's Cricket (The Vixens), Junior Cricket, All Stars & Dynamos.
 Clubhouse available for private functions and celebrations. Join for just £15/year. Located at Northfield Lane,
-Wickersley S66 2HL.{% endblock
-%}
+Wickersley S66 2HL.{% endblock %}
 
 {% block og_image %}{{ site_base_url }}/assets/social-default.webp{% endblock %}
 {% block og_image_secure_url %}{{ site_base_url }}/assets/social-default.webp{% endblock %}
@@ -103,15 +103,23 @@ Wickersley S66 2HL.{% endblock
 
 {% block content %}
 <!-- Hero Section -->
-<section class="hero"
-  style="background-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url('/assets/banner.webp'); background-size: cover; background-position: center bottom;">
-  <div class="hero-content">
-    <img src="/assets/logo.webp" alt="WOVCC Logo"
-      style="width: 120px; height: 120px; margin: 0 auto 20px; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
-    <h1>{{ snippets.get('homepage_hero_title', 'Welcome to Wickersley Old Village CC') }}</h1>
-    <p>{{ snippets.get('homepage_hero_subtitle', 'A Village cricket club offering ECB Premier League Cricket, Women\'s
-      Cricket & Junior Cricket including Dynamos and All Stars') }}</p>
-    <a href="/join" class="btn btn-primary">Join for £15</a>
+<section class="ui-home-hero">
+  <div class="container">
+    <div class="ui-home-hero__inner">
+      <div class="ui-home-hero__crest-row" data-hero-stagger="1">
+        <img src="/assets/logo.webp" alt="Wickersley Old Village Cricket Club crest" width="56" height="56" class="ui-home-hero__crest">
+        <p class="ui-home-hero__eyebrow">Northfield Lane, Wickersley · Est. 1900</p>
+      </div>
+      <h1 data-hero-stagger="2">{{ snippets.get('homepage_hero_title', 'Wickersley Old Village Cricket Club') }}</h1>
+      <p class="ui-home-hero__subtitle" data-hero-stagger="3">{{ snippets.get('homepage_hero_subtitle', 'Senior Premier League cricket, The Vixens women’s teams, and junior pathways from All Stars to U18s in the heart of Wickersley') }}</p>
+      <div class="ui-home-hero__actions" data-hero-stagger="4">
+        <a href="/join" class="btn ui-btn-gold">Join for £15</a>
+        <a href="/matches" class="btn ui-btn-ghost-light">
+          <span>View fixtures</span>
+          {{ icon('arrow-right', 16) }}
+        </a>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -121,13 +129,11 @@ Wickersley S66 2HL.{% endblock
   <!-- Match Day Hub -->
   <section class="matchday-hub section" id="homepage-matches">
     <div class="container">
-      <h2 class="section-title">Match Information</h2>
+      {{ section_header('Match Information', 'Fixtures and recent results across our senior, women’s and junior sides') }}
 
       <!-- Live Match Section (shown during match days) -->
       <div id="live-match-section" style="display: none;">
         <div class="matchday-content">
-
-          <!-- Optional External Livestream Player (Primary Match) -->
           <div class="livestream-container" id="external-livestream-container" style="display: none;">
             <h3 id="livestream-match-title">Live Stream</h3>
             <iframe title="Live match stream" class="livestream-player" id="external-livestream-player" src="" frameborder="0"
@@ -136,61 +142,39 @@ Wickersley S66 2HL.{% endblock
             </iframe>
           </div>
 
-          <!-- Live Scores Widgets (Multiple - All Today's Matches) -->
           <div class="scores-container">
-            <h3 style="margin-bottom: 25px;">Live Scores</h3>
-            <div id="live-scores-widgets-container">
-              <!-- Multiple Play-Cricket Live Scores Widgets will be injected here dynamically -->
-            </div>
+            <h3 class="ui-match-group__heading">Live Scores</h3>
+            <div id="live-scores-widgets-container"></div>
           </div>
-
         </div>
       </div>
 
-      <!-- No Match Section (shown when no matches) -->
+      <!-- No Match Section (shown when no live matches) -->
       <div id="no-match-section">
-        <!-- Team Selector -->
-        <div style="text-align: center; margin-bottom: 30px;">
-          <label for="team-selector" style="font-weight: 600; margin-right: 10px; color: var(--text-dark);">Select
-            Team:</label>
-          <select id="team-selector"
-            style="padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border-color); background: white; font-family: var(--font-family); font-size: 1rem; cursor: pointer;">
+        <div class="ui-filter-bar">
+          <label for="team-selector">Filter by team</label>
+          <select id="team-selector" class="ui-select">
             <option value="all">All Teams</option>
-            <!-- Options will be populated by JavaScript -->
           </select>
         </div>
 
-        <!-- Fixtures and Results Vertical Stack -->
-        <div style="max-width: 900px; margin: 0 auto;">
-          <!-- Upcoming Fixtures -->
-          <div class="fixtures-section" style="margin-bottom: 40px;">
-            <h3 style="color: var(--primary-color); margin-bottom: 20px;">Upcoming Fixtures</h3>
-            <div id="upcoming-fixtures-container">
-              <!-- Content loaded by JavaScript -->
-            </div>
+        <div class="ui-match-stack">
+          <div class="fixtures-section ui-match-group">
+            <h3 class="ui-match-group__heading">Upcoming Fixtures</h3>
+            <div id="upcoming-fixtures-container"></div>
           </div>
 
-          <!-- Recent Results -->
-          <div class="results-section" style="margin-bottom: 40px;">
-            <h3 style="color: var(--primary-color); margin-bottom: 20px;">Recent Results</h3>
-            <div id="recent-results-container">
-              <!-- Content loaded by JavaScript -->
-            </div>
+          <div class="results-section ui-match-group">
+            <h3 class="ui-match-group__heading">Recent Results</h3>
+            <div id="recent-results-container"></div>
           </div>
 
-          <!-- Last Updated Timestamp -->
           <div id="last-updated-container"></div>
 
-          <!-- Show All Matches Button -->
-          <div style="text-align: center; margin-top: 30px;">
-            <a href="/matches" class="btn btn-primary" style="padding: 14px 32px; font-size: 1.05rem;">
-              <svg style="width: 18px; height: 18px; margin-right: 8px; vertical-align: middle;" fill="currentColor"
-                viewBox="0 0 20 20">
-                <path fill-rule="evenodd"
-                  d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z"
-                  clip-rule="evenodd" />
-              </svg>
-              Show All Matches
+          <div class="ui-actions-center">
+            <a href="/matches" class="btn btn-primary">
+              {{ icon('calendar', 16) }}
+              <span>View all matches</span>
             </a>
           </div>
         </div>
@@ -199,125 +183,46 @@ Wickersley S66 2HL.{% endblock
   </section>
 
   <!-- Events Showcase Section -->
-  <section class="section" id="homepage-events"
-    style="background: linear-gradient(180deg, var(--surface-color) 0%, white 100%);">
+  <section class="section" id="homepage-events">
     <div class="container">
-      <h2 class="section-title">What's On at the Club</h2>
+      {{ section_header("What's On at the Club", "Quiz nights, live sport, family days and clubhouse events") }}
 
       {% if has_today_events %}
-      <!-- Happening Today -->
-      <div class="homepage-events-badge-wrapper">
-        <span class="homepage-events-badge homepage-events-badge--today">Happening Today</span>
-      </div>
-      <div class="events-grid" style="margin-bottom: 2rem;">
-        {% for event in today_events[:3] %}
-        <a href="/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}" class="event-card homepage-event-card--today">
-          {% if event.image_url %}
-          <div class="event-card-image-container has-image" style="--card-image: url('{{ event.image_url }}')">
-            <img src="{{ event.image_url }}" alt="{{ event.title }}" class="event-card-image">
-          </div>
-          {% else %}
-          <div class="event-card-image-container">
-            <svg style="width: 48px; height: 48px; color: var(--text-light); opacity: 0.4;" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd" />
-            </svg>
-          </div>
-          {% endif %}
-          <div class="event-card-body">
-            {% if event.category %}<span class="event-card-category">{{ event.category }}</span>{% endif %}
-            <h3 class="event-card-title">{{ event.title }}</h3>
-            <p class="event-card-description">{{ event.short_description[:120] }}{% if event.short_description|length > 120 %}...{% endif %}</p>
-            <div class="event-card-meta">
-              <div class="event-card-meta-item">
-                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" /></svg>
-                <span>{{ event.location or 'WOVCC Clubhouse' }}</span>
-              </div>
-              {% if event.time %}
-              <div class="event-card-meta-item">
-                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd" /></svg>
-                <span>{{ event.time }}</span>
-              </div>
-              {% endif %}
-            </div>
-          </div>
-        </a>
+      {% set today_list = today_events[:3] %}
+      <div class="{% if today_list|length == 1 %}events-grid--single{% else %}events-grid{% endif %}">
+        {% for event in today_list %}
+        {{ event_card(event, is_today=True, heading_tag='h3', featured=(today_list|length == 1)) }}
         {% endfor %}
       </div>
 
       {% elif has_upcoming_events %}
-      <!-- Upcoming Events -->
-      <div class="homepage-events-badge-wrapper">
-        <span class="homepage-events-badge">Upcoming Events</span>
-      </div>
-      <div class="events-grid" style="margin-bottom: 2rem;">
+      <div class="{% if upcoming_events|length == 1 %}events-grid--single{% else %}events-grid{% endif %}">
         {% for event in upcoming_events %}
-        <a href="/events/{% if event.slug %}{{ event.slug }}{% else %}{{ event.id }}{% endif %}" class="event-card">
-          {% if event.image_url %}
-          <div class="event-card-image-container has-image" style="--card-image: url('{{ event.image_url }}')">
-            <img src="{{ event.image_url }}" alt="{{ event.title }}" class="event-card-image">
-          </div>
-          {% else %}
-          <div class="event-card-image-container">
-            <svg style="width: 48px; height: 48px; color: var(--text-light); opacity: 0.4;" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd" />
-            </svg>
-          </div>
-          {% endif %}
-          <div class="event-card-body">
-            <span class="event-card-category">{{ event.date_display }}</span>
-            <h3 class="event-card-title">{{ event.title }}</h3>
-            <p class="event-card-description">{{ event.short_description[:120] }}{% if event.short_description|length > 120 %}...{% endif %}</p>
-            <div class="event-card-meta">
-              <div class="event-card-meta-item">
-                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" /></svg>
-                <span>{{ event.location or 'WOVCC Clubhouse' }}</span>
-              </div>
-              {% if event.time %}
-              <div class="event-card-meta-item">
-                <svg fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd" /></svg>
-                <span>{{ event.time }}</span>
-              </div>
-              {% endif %}
-            </div>
-          </div>
-        </a>
+        {{ event_card(event, badge_text=event.date_display, is_today=False, heading_tag='h3', featured=(upcoming_events|length == 1)) }}
         {% endfor %}
       </div>
 
       {% else %}
-      <!-- No Events - Generic Message -->
-      <div
-        style="text-align: center; padding: 2rem; background: var(--secondary-bg); border-radius: 12px; margin-bottom: 2rem;">
-        <p style="margin: 0; color: var(--text-secondary); font-size: 1.05rem; line-height: 1.7;">
-          We regularly host exciting events at the club including quiz nights, live entertainment, cricket festivals,
-          and
-          family fun days.
-          Check our <a href="/events" style="color: var(--accent-color); font-weight: 600;">events page</a> or follow us
-          on social media to stay updated!
-        </p>
+      <div class="ui-empty-state">
+        <p style="margin: 0;">We host regular quiz nights, live entertainment, cricket festivals and family days at the clubhouse. Check the <a href="/events" class="ui-link">events page</a> for upcoming dates.</p>
       </div>
       {% endif %}
 
-      <!-- View All Events Button -->
-      <div style="text-align: center;">
-        <a href="/events" class="btn btn-secondary" style="padding: 12px 28px; font-size: 1rem;">
-          <svg style="width: 18px; height: 18px; margin-right: 8px; vertical-align: middle;" fill="currentColor"
-            viewBox="0 0 20 20">
-            <path fill-rule="evenodd"
-              d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z"
-              clip-rule="evenodd" />
-          </svg>
-          View All Events
+      <div class="ui-actions-center">
+        <a href="/events" class="btn btn-secondary">
+          {{ icon('calendar', 16) }}
+          <span>View all events</span>
         </a>
       </div>
     </div>
   </section>
 
-  <!-- Beer Image Band (scrolling ticker like sponsors) -->
+  <!-- Beer Image Band -->
   {% if beer_images and beer_images|length > 0 %}
   <section class="beer-band-container" id="homepage-beer-carousel">
-    <h3 class="beer-band-title">At the Bar</h3>
-    <p class="beer-band-subtitle">Current drinks available at the club</p>
+    <div class="container">
+      {{ section_header('At the Bar', 'Current pours available in the clubhouse') }}
+    </div>
     <div class="beer-band-wrapper">
       <div class="beer-band">
         {% for image in beer_images %}
@@ -325,7 +230,6 @@ Wickersley S66 2HL.{% endblock
           <img src="{{ image.image_url }}" alt="{{ image.name }}" class="beer-image" loading="lazy">
         </span>
         {% endfor %}
-        <!-- Duplicate for seamless loop -->
         {% for image in beer_images %}
         <span class="beer-image-link" title="{{ image.name }}" aria-hidden="true">
           <img src="{{ image.image_url }}" alt="" class="beer-image" loading="lazy" aria-hidden="true">
@@ -339,64 +243,35 @@ Wickersley S66 2HL.{% endblock
 </div><!-- End homepage-sections -->
 
 <!-- Clubhouse for Private Functions Section -->
-<section class="section" style="background-color: var(--primary-color);">
-  <div class="container">
-    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2rem;">
-      <div style="flex: 1; min-width: 280px;">
-        <h2 style="color: white; font-size: 1.75rem; margin: 0 0 0.75rem 0; font-weight: 700;">{{
-          snippets.get('homepage_functions_title', 'Host Your Event at the Clubhouse') }}</h2>
-        <p style="color: rgba(255,255,255,0.9); font-size: 1.05rem; line-height: 1.7; margin: 0;">
-          {{ snippets.get('homepage_functions_text', 'Looking for a venue for your next celebration? A section of our
-          clubhouse can be reserved for private functions. With a licensed bar, ample parking, DJ facilities
-          available, and a welcoming atmosphere, WOVCC is
-          the perfect venue for birthday parties, wakes, and special occasions. <a href="/clubhouse-hire-wickersley"
-            style="color: white; text-decoration: underline;">Contact us for details.</a>')|safe }}
-        </p>
-      </div>
-      <div style="flex-shrink: 0;">
-        <a href="/contact" class="btn"
-          style="background: white; color: var(--primary-color); padding: 14px 32px; font-size: 1.05rem; font-weight: 600; border-radius: 8px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; transition: transform 0.2s ease, box-shadow 0.2s ease;">
-          <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
-            </path>
-          </svg>
-          Enquire Now
-        </a>
-      </div>
-    </div>
-  </div>
-</section>
+{{ cta_band(
+  title=snippets.get('homepage_functions_title', 'Host your event at the clubhouse'),
+  text=snippets.get('homepage_functions_text', 'A section of our clubhouse can be reserved for private functions, with a licensed bar, on-site parking and DJ facilities for birthday parties, wakes and family gatherings.')|striptags,
+  button_label='Enquire now',
+  button_href='/contact',
+  icon_name='mail',
+  secondary_label='Venue details',
+  secondary_href='/clubhouse-hire-wickersley'
+) }}
 
 <!-- Club Information -->
-<section class="about-section section" style="background-color: var(--secondary-bg);">
+<section class="about-section section">
   <div class="container">
-    <h2 class="section-title">About Wickersley Old Village Cricket Club</h2>
+    {{ section_header('About Wickersley Old Village Cricket Club', 'Community cricket in Rotherham since 1900') }}
 
     <div class="about-text-content">
-      <p>{{ snippets.get('homepage_about_p1', "We're a Village cricket club offering a variety of cricket from ECB
-        Premier League Cricket, Women's Cricket & Junior Cricket including Dynamos and All Stars. We have 3 senior
-        teams
-        playing in the Yorkshire Cricket Southern Premier League in the Championship, Division 1 & Division 5.") }}
-      </p>
+      <p>{{ snippets.get('homepage_about_p1', "We’re a village cricket club offering ECB Premier League cricket, women’s cricket and junior cricket including Dynamos and All Stars. We run three senior sides in the Yorkshire Cricket Southern Premier League across the Championship, Division 1 and Division 5.") }}</p>
 
-      <p>{{ snippets.get('homepage_about_p2', "Our Women's section - The Vixens, have 3 teams in the Yorkshire Cricket
-        Premier League competing in Division 1 for Hardball and Softball, and also in Division 3 Softball.") }}</p>
+      <p>{{ snippets.get('homepage_about_p2', "Our women’s section, The Vixens, fields three teams in the Yorkshire Cricket Premier League competing in Division 1 for hardball and softball, as well as Division 3 softball.") }}</p>
 
-      <p>{{ snippets.get('homepage_about_p3', "We have junior teams in the Ben Jessop Junior Cricket League: U9s,
-        U11s,
-        U13s, U15s, U18s plus our Junior Vixens. Our successful All Stars programme will be back again this year along
-        with Dynamos cricket.") }}</p>
+      <p>{{ snippets.get('homepage_about_p3', "Junior sides compete in the Ben Jessop Junior Cricket League at U9, U11, U13, U15 and U18 levels alongside our Junior Vixens, supported by our annual All Stars and Dynamos programmes.") }}</p>
 
-      <p>{{ snippets.get('homepage_about_p4', "Join WOVCC for just £15 (first year) and enjoy drink discounts, member
-        benefits, and access to exclusive content. Renewals are £10/year. Thank you to all our members, guests and
-        sponsors for making each season a great success.") }}</p>
+      <p>{{ snippets.get('homepage_about_p4', "Join WOVCC for £15 for your first year to enjoy bar discounts, member benefits and club updates. Renew in person at the clubhouse when your membership is due.") }}</p>
 
       <p class="homepage-related-links">
-        Explore <a href="/senior-cricket-wickersley">senior cricket</a>,
-        <a href="/womens-cricket-rotherham">women's cricket</a>,
-        <a href="/junior-cricket-wickersley">junior cricket</a> and
-        <a href="/clubhouse-hire-wickersley">clubhouse hire in Wickersley</a>.
+        Explore <a href="/senior-cricket-wickersley" class="ui-link">senior cricket</a>,
+        <a href="/womens-cricket-rotherham" class="ui-link">women’s cricket</a>,
+        <a href="/junior-cricket-wickersley" class="ui-link">junior cricket</a> and
+        <a href="/clubhouse-hire-wickersley" class="ui-link">clubhouse hire in Wickersley</a>.
       </p>
     </div>
   </div>

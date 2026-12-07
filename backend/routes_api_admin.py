@@ -18,7 +18,7 @@ from membership_service import (
 from auth import require_admin
 from newsletter_audience import set_subscription
 from sqlalchemy import or_, func
-from datetime import timedelta
+
 from dateutil import parser
 
 logger = logging.getLogger(__name__)
@@ -60,19 +60,15 @@ def get_admin_stats(user):
             # Total members
             total_members = db.query(User).filter(User.is_member == True).count()
             
-            # Active members (not expired)
+            # Memberships never expire online, so every active member counts.
             now = datetime.now(timezone.utc)
             active_members = db.query(User).filter(
                 User.is_member == True,
-                User.payment_status == 'active',
-                or_(User.membership_expiry_date.is_(None), User.membership_expiry_date > now)
+                User.payment_status == 'active'
             ).count()
             
-            # Expired members
-            expired_members = db.query(User).filter(
-                User.is_member == True,
-                User.membership_expiry_date < now
-            ).count()
+            # Expiry is no longer part of the membership model.
+            expired_members = 0
             
             # New members this month
             first_of_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -98,14 +94,8 @@ def get_admin_stats(user):
             # Recent signups (last 10)
             recent_signups = db.query(User).order_by(User.created_at.desc()).limit(10).all()
             
-            # Members expiring soon (within 30 days)
-            thirty_days_from_now = now + timedelta(days=30)
-            expiring_soon = db.query(User).filter(
-                User.is_member == True,
-                User.membership_expiry_date.isnot(None),
-                User.membership_expiry_date > now,
-                User.membership_expiry_date <= thirty_days_from_now
-            ).count()
+            # Memberships no longer have an expiry date to warn about.
+            expiring_soon = 0
             
             # Event statistics
             total_events = db.query(Event).count()
@@ -191,13 +181,12 @@ def get_all_users(user):
             elif filter_type == 'active':
                 query = query.filter(
                     User.is_member == True,
-                    User.payment_status == 'active',
-                    or_(User.membership_expiry_date.is_(None), User.membership_expiry_date > now)
+                    User.payment_status == 'active'
                 )
             elif filter_type == 'expired':
                 query = query.filter(
                     User.is_member == True,
-                    User.membership_expiry_date < now
+                    User.payment_status == 'expired'
                 )
             elif filter_type == 'admins':
                 query = query.filter(User.is_admin == True)
@@ -209,6 +198,8 @@ def get_all_users(user):
                 query = query.order_by(User.email.desc() if order == 'desc' else User.email.asc())
             elif sort == 'join_date':
                 query = query.order_by(User.join_date.desc() if order == 'desc' else User.join_date.asc())
+            elif sort == 'membership_start':
+                query = query.order_by(User.membership_start_date.desc() if order == 'desc' else User.membership_start_date.asc())
             elif sort == 'expiry_date':
                 query = query.order_by(User.membership_expiry_date.desc() if order == 'desc' else User.membership_expiry_date.asc())
             
@@ -288,12 +279,8 @@ def update_user(admin_user, user_id):
             if 'membership_tier' in data:
                 user.membership_tier = data['membership_tier']
             if 'membership_expiry_date' in data:
-                try:
-                    user.membership_expiry_date = _parse_membership_datetime(
-                        data.get('membership_expiry_date'), 'Membership expiry date'
-                    )
-                except ValueError as exc:
-                    return jsonify({'success': False, 'error': str(exc)}), 400
+                # Memberships no longer expire; ignore any legacy expiry value.
+                user.membership_expiry_date = None
             fields_to_update = [
                 'phone', 'address_line1', 'address_line2',
                 'city', 'postal_code', 'country'
@@ -322,16 +309,16 @@ def update_user(admin_user, user_id):
                 if 'membership_tier' in data:
                     membership.tier = user.membership_tier or membership.tier
                 if 'membership_expiry_date' in data:
-                    membership.valid_until = user.membership_expiry_date
+                    membership.valid_until = None
                 if 'payment_status' in data:
                     legacy_status = str(data.get('payment_status') or '').lower()
                     if legacy_status in {'active', 'pending', 'cancelled'}:
                         membership.state = legacy_status
                     elif legacy_status == 'expired':
+                        # Expiry is no longer supported; explicit cancellation
+                        # is the only way to stop an account being active.
                         membership.state = 'active'
-                        membership.valid_until = min(
-                            membership.valid_until or utcnow_naive(), utcnow_naive()
-                        )
+                    membership.valid_until = None
                 sync_legacy_user_membership(user, membership)
             elif membership:
                 membership.state = 'cancelled'
@@ -411,7 +398,9 @@ def record_club_membership_renewal(admin_user, user_id):
         membership = ensure_membership_for_user(db, target_user)
         membership.state = 'active'
         membership.valid_from = renewed_at
-        membership.valid_until = valid_until
+        # The current membership never expires; the date is kept only on the
+        # renewal audit row below.
+        membership.valid_until = None
         renewal = MembershipRenewal(
             membership_id=membership.id,
             recorded_by_user_id=admin_user.id,
@@ -651,13 +640,9 @@ def ai_help_chat(user):
             total_members = db.query(User).filter(User.is_member == True).count()
             active_members = db.query(User).filter(
                 User.is_member == True,
-                User.payment_status == 'active',
-                or_(User.membership_expiry_date.is_(None), User.membership_expiry_date > now)
+                User.payment_status == 'active'
             ).count()
-            expired_members = db.query(User).filter(
-                User.is_member == True,
-                User.membership_expiry_date < now
-            ).count()
+            expired_members = 0
             newsletter_subscribers = db.query(NewsletterSubscriber).filter_by(status='active').count()
             admin_users = db.query(User).filter(User.is_admin == True).count()
             
@@ -712,23 +697,22 @@ Your role is to help administrators understand and use the various features avai
 1. **User Management Tab**
    - Purpose: Manage all registered users and memberships
    - Features:
-     * View all users with filtering (all, members, active, expired, admins, non-members)
+     * View all users with filtering (all, members, active, admins, non-members)
      * Search users by name or email
-     * Edit user details (name, email, membership tier, payment status, expiry date)
+     * Edit user details (name, email, membership tier, payment status)
      * Toggle user flags (is_member, is_admin, newsletter)
      * Delete users (cannot delete yourself)
    - User Fields:
      * Name, Email (required)
      * Membership Tier: Annual Member, Social Member, Junior Member, Honorary Member
-     * Payment Status: pending, active, expired, cancelled
-     * Membership Expiry Date
+     * Payment Status: pending, active, cancelled
      * Is Member (boolean)
      * Is Admin (boolean)
      * Newsletter Subscriber (boolean)
+   - Memberships never expire online; members remain active unless cancelled.
    - Statistics displayed:
-     * Total members, Active members, Expired members
+     * Total members, Active members
      * New members this month, Newsletter subscribers
-     * Expiring soon (within 30 days)
 
 2. **Events Tab**
    - Purpose: Create and manage club events

@@ -10,8 +10,10 @@
     let currentEditingEvent = null;
     let selectedImage = null;
     let imagePreviewUrl = null;
+    let rowActionsDelegated = false;
     // Initialize via explicit wiring from admin-page.js / SPA transitions.
-    // No inline handlers; use delegated bindings instead.
+    // Row actions (edit/delete/interested) use a single delegated document
+    // listener so they keep working after table re-renders and sorting.
     async function loadAdminEvents() {
         // Scroll to top immediately when loading admin events
         window.scrollTo(0, 0);
@@ -375,21 +377,10 @@
             });
         });
 
-        // Wire up all row actions for all events
-        function bindRowActions(list) {
-            list.forEach(event => {
-                document.getElementById(`edit-event-${event.id}`)?.addEventListener('click', () => openEditEventModal(event));
-                document.getElementById(`delete-event-${event.id}`)?.addEventListener('click', () => deleteEvent(event.id));
-                document.getElementById(`view-interested-${event.id}`)?.addEventListener('click', () => viewInterestedUsers(event.id));
-            });
-        }
-
-        // Bind actions for all event types
-        bindRowActions(upcoming);
-        bindRowActions(completed);
-        bindRowActions(recurringParents);
-        // Bind actions for all child events
-        Object.values(childEventsByParent).forEach(children => bindRowActions(children));
+        // Row actions use a single delegated document listener (installed once
+        // below) so edit/delete/interest keep working after every re-render
+        // and sort. No per-row binding here.
+        ensureRowActionDelegation();
 
         // Enable independent sorting for each table section
         function enableTableSorting(sourceList, tableIdPrefix, defaultSortKey, defaultDirection) {
@@ -447,12 +438,7 @@
                 });
 
                 tbody.innerHTML = sorted.map(ev => createEventRow(ev)).join('');
-                sorted.forEach(ev => {
-                    document.getElementById(`edit-event-${ev.id}`)?.addEventListener('click', () => openEditEventModal(ev));
-                    document.getElementById(`delete-event-${ev.id}`)?.addEventListener('click', () => deleteEvent(ev.id));
-                    document.getElementById(`view-interested-${ev.id}`)?.addEventListener('click', () => viewInterestedUsers(ev.id));
-                });
-
+                // Delegated document listener handles all row clicks.
                 updateSortIndicators();
             }
 
@@ -632,6 +618,45 @@
         if (title && !title.value) title.placeholder = preset.title;
     }
 
+    function findEventById(id) {
+        const numId = parseInt(id, 10);
+        if (isNaN(numId)) return null;
+        return (allEvents || []).find(e => parseInt(e.id, 10) === numId) || null;
+    }
+
+    function ensureRowActionDelegation() {
+        if (rowActionsDelegated) return;
+        rowActionsDelegated = true;
+        document.addEventListener('click', function (e) {
+            const editBtn = e.target && e.target.closest ? e.target.closest('[id^="edit-event-"]') : null;
+            if (editBtn) {
+                const id = editBtn.id.replace('edit-event-', '');
+                const evt = findEventById(id);
+                if (evt) {
+                    e.preventDefault();
+                    openEditEventModal(evt);
+                    return;
+                }
+            }
+            const delBtn = e.target && e.target.closest ? e.target.closest('[id^="delete-event-"]') : null;
+            if (delBtn) {
+                const id = delBtn.id.replace('delete-event-', '');
+                const evt = findEventById(id);
+                e.preventDefault();
+                deleteEvent(evt ? evt.id : id);
+                return;
+            }
+            const intBtn = e.target && e.target.closest ? e.target.closest('[id^="view-interested-"]') : null;
+            if (intBtn) {
+                const id = intBtn.id.replace('view-interested-', '');
+                const evt = findEventById(id);
+                e.preventDefault();
+                viewInterestedUsers(evt ? evt.id : id);
+                return;
+            }
+        });
+    }
+
     function openCreateEventModal() {
         currentEditingEvent = null;
         selectedImage = null;
@@ -674,79 +699,101 @@
     }
 
     function openEditEventModal(event) {
-        currentEditingEvent = event;
+        currentEditingEvent = event || null;
         selectedImage = null;
-        imagePreviewUrl = event.image_url;
+        imagePreviewUrl = event ? event.image_url : null;
         const modal = document.getElementById('event-modal');
-        if (!modal) return;
-        document.getElementById('event-title').value = event.title;
-        document.getElementById('event-short-description').value = event.short_description;
-        document.getElementById('event-long-description').value = event.long_description;
-
-        // Keep calendar dates as entered, without converting through the browser timezone.
-        document.getElementById('event-date').value = dateInputValue(event.date);
-        document.getElementById('event-end-date').value = dateInputValue(event.end_date);
-
-        document.getElementById('event-time').value = timeInputValue(event.time);
-        document.getElementById('event-end-time').value = timeInputValue(event.end_time);
-
-        document.getElementById('event-status').value = event.event_status || 'scheduled';
-        document.getElementById('event-status-note').value = event.status_note || '';
-        document.getElementById('event-attendance-mode').value = event.attendance_mode || 'offline';
-        document.getElementById('event-virtual-location-url').value = event.virtual_location_url || '';
-        document.getElementById('event-performer-name').value = event.performer_name || '';
-
-        const hasOffer = event.offer_price !== null && event.offer_price !== undefined && event.offer_price !== '';
-        document.getElementById('event-admission-type').value = hasOffer
-            ? (Number(event.offer_price) === 0 ? 'free' : 'paid')
-            : 'none';
-        document.getElementById('event-offer-price').value = hasOffer ? event.offer_price : '';
-        document.getElementById('event-offer-currency').value = event.offer_currency || 'GBP';
-        document.getElementById('event-offer-url').value = event.offer_url || '';
-
-        document.getElementById('event-location').value = event.location || '';
-        document.getElementById('event-category').value = event.category || '';
-        document.getElementById('event-format-preset').value = '';
-        document.getElementById('event-is-recurring').checked = event.is_recurring || false;
-        document.getElementById('event-recurrence-pattern').value = event.recurrence_pattern || 'weekly';
-        document.getElementById('event-recurrence-end-date').value = dateInputValue(event.recurrence_end_date);
-        document.getElementById('event-is-published').checked = event.is_published || false;
-
-        // Football match fields
-        document.getElementById('event-is-football-match').checked = event.is_football_match || false;
-        document.getElementById('event-home-team').value = event.home_team || '';
-        document.getElementById('event-away-team').value = event.away_team || '';
-        document.getElementById('event-football-competition').value = event.football_competition || '';
-
-        const footballOptions = document.getElementById('football-match-options');
-        const footballNote = document.getElementById('football-image-note');
-        if (event.is_football_match) {
-            if (footballOptions) footballOptions.style.display = 'block';
-            if (footballNote) footballNote.style.display = 'block';
-        } else {
-            if (footballOptions) footballOptions.style.display = 'none';
-            if (footballNote) footballNote.style.display = 'none';
+        if (!modal) {
+            console.error('openEditEventModal: #event-modal not found');
+            return;
         }
-        document.getElementById('home-team-status').textContent = '';
-        document.getElementById('away-team-status').textContent = '';
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.value = (val === null || val === undefined) ? '' : val;
+        };
+        const setChecked = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.checked = !!val;
+        };
+        const setText = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = (val === null || val === undefined) ? '' : val;
+        };
+        try {
+            setVal('event-title', event.title);
+            setVal('event-short-description', event.short_description);
+            setVal('event-long-description', event.long_description);
 
-        if (imagePreviewUrl) {
-            document.getElementById('image-preview').src = imagePreviewUrl;
-            document.getElementById('image-preview-container').style.display = 'block';
-        } else {
-            document.getElementById('image-preview-container').style.display = 'none';
+            // Keep calendar dates as entered, without converting through the browser timezone.
+            setVal('event-date', dateInputValue(event.date));
+            setVal('event-end-date', dateInputValue(event.end_date));
+
+            setVal('event-time', timeInputValue(event.time));
+            setVal('event-end-time', timeInputValue(event.end_time));
+
+            setVal('event-status', event.event_status || 'scheduled');
+            setVal('event-status-note', event.status_note || '');
+            setVal('event-attendance-mode', event.attendance_mode || 'offline');
+            setVal('event-virtual-location-url', event.virtual_location_url || '');
+            setVal('event-performer-name', event.performer_name || '');
+
+            const hasOffer = event.offer_price !== null && event.offer_price !== undefined && event.offer_price !== '';
+            setVal('event-admission-type', hasOffer
+                ? (Number(event.offer_price) === 0 ? 'free' : 'paid')
+                : 'none');
+            setVal('event-offer-price', hasOffer ? event.offer_price : '');
+            setVal('event-offer-currency', event.offer_currency || 'GBP');
+            setVal('event-offer-url', event.offer_url || '');
+
+            setVal('event-location', event.location || '');
+            setVal('event-category', event.category || '');
+            setVal('event-format-preset', '');
+            setChecked('event-is-recurring', event.is_recurring);
+            setVal('event-recurrence-pattern', event.recurrence_pattern || 'weekly');
+            setVal('event-recurrence-end-date', dateInputValue(event.recurrence_end_date));
+            setChecked('event-is-published', event.is_published);
+
+            // Football match fields
+            setChecked('event-is-football-match', event.is_football_match);
+            setVal('event-home-team', event.home_team || '');
+            setVal('event-away-team', event.away_team || '');
+            setVal('event-football-competition', event.football_competition || '');
+
+            const footballOptions = document.getElementById('football-match-options');
+            const footballNote = document.getElementById('football-image-note');
+            if (event.is_football_match) {
+                if (footballOptions) footballOptions.style.display = 'block';
+                if (footballNote) footballNote.style.display = 'block';
+            } else {
+                if (footballOptions) footballOptions.style.display = 'none';
+                if (footballNote) footballNote.style.display = 'none';
+            }
+            setText('home-team-status', '');
+            setText('away-team-status', '');
+
+            if (imagePreviewUrl) {
+                const img = document.getElementById('image-preview');
+                const wrap = document.getElementById('image-preview-container');
+                if (img) img.src = imagePreviewUrl;
+                if (wrap) wrap.style.display = 'block';
+            } else {
+                const wrap = document.getElementById('image-preview-container');
+                if (wrap) wrap.style.display = 'none';
+            }
+            setConditionalVisibility(document.getElementById('recurring-options'), !!event.is_recurring);
+            if (typeof updateEventMetadataFields === 'function') updateEventMetadataFields();
+
+            // Hide markdown preview on edit
+            const preview = document.getElementById('markdown-preview');
+            const btn = document.getElementById('markdown-preview-btn');
+            if (preview) preview.style.display = 'none';
+            if (btn) btn.textContent = 'Preview';
+
+            setText('event-modal-title', 'Edit Event');
+            setText('event-submit-btn', 'Update Event');
+        } catch (err) {
+            console.error('openEditEventModal failed to populate fields, showing modal anyway:', err);
         }
-        setConditionalVisibility(document.getElementById('recurring-options'), !!event.is_recurring);
-        updateEventMetadataFields();
-
-        // Hide markdown preview on edit
-        const preview = document.getElementById('markdown-preview');
-        const btn = document.getElementById('markdown-preview-btn');
-        preview.style.display = 'none';
-        btn.textContent = 'Preview';
-
-        document.getElementById('event-modal-title').textContent = 'Edit Event';
-        document.getElementById('event-submit-btn').textContent = 'Update Event';
         modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
     }

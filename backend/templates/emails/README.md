@@ -57,8 +57,7 @@ html_content = render_template(
     name='John Doe',
     currency_symbol='£',
     amount_paid='50.00',
-    has_spouse_card=True,
-    membership_expiry='31 December 2025'
+    has_spouse_card=True
 )
 ```
 

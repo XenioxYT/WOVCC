@@ -61,9 +61,6 @@
     // Newsletter subscribers
     document.getElementById('stat-newsletter').textContent = statsData.newsletter_subscribers || 0;
 
-    // Expiring soon
-    document.getElementById('stat-expiring-soon').textContent = statsData.expiring_soon || 0;
-
     // Payment status breakdown
     renderPaymentStatusBreakdown();
 

@@ -24,6 +24,8 @@
       .event-copy { padding: 16px 18px 18px !important; }
       .email-title { font-size: 28px !important; }
       .header-label { display: none !important; }
+      .fb-photo-col { display: block !important; width: 100% !important; padding: 0 0 8px 0 !important; }
+      .fb-score-badge { font-size: 16px !important; padding: 6px 10px !important; }
     }
   </style>
 </head>
@@ -125,6 +127,104 @@
                 {% if section.type == 'results' and match.summary %}<p style="font-size:13px;line-height:1.5;color:{% if match.is_win %}#1a5f5f{% else %}#6b5640{% endif %};margin:10px 0 0;font-weight:600">{{ match.summary }}</p>{% endif %}
                 {% if section.type == 'fixtures' and match.location %}<p style="font-size:13px;line-height:1.5;color:#6b7f79;margin:8px 0 0">{{ match.location }}</p>{% endif %}
                 <p style="margin:10px 0 0"><a href="{{ match.url }}" style="color:#1a5f5f;font-weight:700;font-size:13px;text-decoration:underline">{% if section.type == 'results' %}View scorecard{% else %}Match details{% endif %}</a></p>
+              </td></tr>
+            </table>
+            {% endfor %}
+
+          {% elif section.type in ['football_wov_45s', 'football_sunday_league'] %}
+            {% for match in section['items'] %}
+            <table role="presentation" width="100%" style="background-color:#f5f8f6;margin-bottom:14px;border-radius:12px;border-collapse:separate;border:1px solid #e3ebe7">
+              <tr><td style="padding:18px 20px">
+                <table role="presentation" width="100%"><tr>
+                  <td style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#6b7f79">{{ match.league }}{% if match.competition %} · {{ match.competition }}{% endif %} · {{ match.date }}{% if match.time %} · {{ match.time }}{% endif %}</td>
+                  <td align="right" style="white-space:nowrap;vertical-align:top">
+                    {% if match.is_win %}<span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#1a5f5f;color:#ffffff;font-size:11px;font-weight:700">Won</span>
+                    {% elif match.is_draw %}<span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#e3ebe7;color:#164f4f;font-size:11px;font-weight:700">Draw</span>
+                    {% elif match.is_loss %}<span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#f1e4d6;color:#7a5530;font-size:11px;font-weight:700">Lost</span>
+                    {% endif %}
+                  </td>
+                </tr></table>
+
+                <table role="presentation" width="100%" style="margin-top:14px"><tr>
+                  <td width="41%" align="right" style="font-size:15px;font-weight:700;line-height:1.4;color:#143f3f;padding-right:10px;vertical-align:middle">{{ match.home }}</td>
+                  <td width="18%" align="center" style="vertical-align:middle;white-space:nowrap">
+                    <span class="fb-score-badge" style="display:inline-block;padding:7px 12px;border-radius:10px;background-color:#ffffff;border:1px solid #dce5de;font-size:18px;font-weight:800;color:#143f3f;letter-spacing:0.5px">
+                      {% if match.home_score is not none and match.away_score is not none %}{{ match.home_score }} – {{ match.away_score }}{% else %}{{ match.score_text or 'FT' }}{% endif %}
+                    </span>
+                  </td>
+                  <td width="41%" align="left" style="font-size:15px;font-weight:700;line-height:1.4;color:#143f3f;padding-left:10px;vertical-align:middle">{{ match.away }}</td>
+                </tr></table>
+                {% if match.notes %}<p style="margin:8px 0 0;text-align:center;font-size:12px;font-weight:600;color:#6b7f79">{{ match.notes }}</p>{% endif %}
+
+                {% if match.images %}
+                <div style="margin-top:16px">
+                  {% if match.images|length == 1 %}
+                    <img src="{{ match.images[0].url }}" alt="{{ match.images[0].alt }}" width="528" style="width:100%;max-width:100%;height:auto;border-radius:10px;display:block">
+                  {% elif match.images|length == 2 %}
+                    <table role="presentation" width="100%"><tr>
+                      <td class="fb-photo-col" width="50%" style="padding-right:5px;vertical-align:top"><img src="{{ match.images[0].url }}" alt="{{ match.images[0].alt }}" width="259" style="width:100%;max-width:100%;height:auto;border-radius:10px;display:block"></td>
+                      <td class="fb-photo-col" width="50%" style="padding-left:5px;vertical-align:top"><img src="{{ match.images[1].url }}" alt="{{ match.images[1].alt }}" width="259" style="width:100%;max-width:100%;height:auto;border-radius:10px;display:block"></td>
+                    </tr></table>
+                  {% else %}
+                    <img src="{{ match.images[0].url }}" alt="{{ match.images[0].alt }}" width="528" style="width:100%;max-width:100%;height:auto;border-radius:10px;display:block;margin-bottom:10px">
+                    {% for pair in match.images[1:]|batch(2) %}
+                    <table role="presentation" width="100%" style="margin-bottom:8px"><tr>
+                      {% for photo in pair %}
+                      <td class="fb-photo-col" width="{% if pair|length == 2 %}50%{% else %}100%{% endif %}" style="{% if pair|length == 2 %}{% if loop.first %}padding-right:5px;{% else %}padding-left:5px;{% endif %}{% endif %}vertical-align:top"><img src="{{ photo.url }}" alt="{{ photo.alt }}" width="259" style="width:100%;max-width:100%;height:auto;border-radius:10px;display:block"></td>
+                      {% endfor %}
+                    </tr></table>
+                    {% endfor %}
+                  {% endif %}
+                </div>
+                {% endif %}
+
+                {% if match.writeup %}
+                <div style="margin-top:16px;padding-top:14px;border-top:1px solid #e3ebe7">
+                  {% for para in match.writeup.paragraphs %}
+                  <p style="margin:0 0 10px;font-size:14px;line-height:1.65;color:#3d524d">{{ para }}</p>
+                  {% endfor %}
+                  {% if match.writeup.mom %}
+                  <table role="presentation" width="100%" style="margin:12px 0;background-color:#ffffff;border-left:3px solid #d4a574;border-radius:0 8px 8px 0">
+                    <tr><td style="padding:10px 14px">
+                      <span style="display:block;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#a0764a;margin-bottom:4px">Man of the Match</span>
+                      <span style="font-size:14px;line-height:1.5;color:#1d3532;font-weight:600">{{ match.writeup.mom }}</span>
+                    </td></tr>
+                  </table>
+                  {% endif %}
+                  {% if match.writeup.clubhouse_note %}
+                  <p style="margin:10px 0 0;font-size:13px;line-height:1.55;color:#566b65;font-style:italic">{{ match.writeup.clubhouse_note }}</p>
+                  {% endif %}
+                  {% if match.writeup.sponsors %}
+                  <p style="margin:12px 0 0;padding-top:10px;border-top:1px solid #e3ebe7;font-size:12px;line-height:1.6;color:#6b7f79"><strong style="color:#4d625c">Thanks to our sponsors:</strong> {% for sp in match.writeup.sponsors %}{% if sp.url %}<a href="{{ sp.url }}" style="color:#1a5f5f;text-decoration:underline">{{ sp.name }}</a>{% else %}{{ sp.name }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+                  {% endif %}
+                </div>
+                {% endif %}
+
+                {% if match.url or match.facebook_url %}
+                <p style="margin:12px 0 0;font-size:13px">
+                  {% if match.url %}<a href="{{ match.url }}" style="color:#1a5f5f;font-weight:700;text-decoration:underline">View on FA Full-Time</a>{% endif %}
+                  {% if match.url and match.facebook_url %} &nbsp;·&nbsp; {% endif %}
+                  {% if match.facebook_url %}<a href="{{ match.facebook_url }}" style="color:#1a5f5f;font-weight:700;text-decoration:underline">Read post on Facebook</a>{% endif %}
+                </p>
+                {% endif %}
+              </td></tr>
+            </table>
+            {% endfor %}
+
+            {% if section.custom_html %}
+            <table role="presentation" width="100%" style="background-color:#ffffff;border:1px solid #e3ebe7;border-radius:12px;margin-bottom:14px;border-collapse:separate">
+              <tr><td style="padding:18px 20px">
+                <div class="rich-text" style="font-size:15px;line-height:1.7;color:#3d524d;overflow-wrap:anywhere">{{ section.custom_html|safe }}</div>
+              </td></tr>
+            </table>
+            {% endif %}
+
+            {% for fx in section.fixtures %}
+            <table role="presentation" width="100%" style="background-color:#ffffff;border:1px solid #e3ebe7;border-radius:10px;margin-bottom:10px;border-collapse:separate">
+              <tr><td style="padding:12px 16px">
+                <p style="margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#a0764a">Next Fixture · {{ fx.date }}{% if fx.time %} · {{ fx.time }}{% endif %}{% if fx.competition %} · {{ fx.competition }}{% endif %}</p>
+                <p style="margin:0;font-size:15px;font-weight:700;color:#1d3532;line-height:1.4">{{ fx.home }} <span style="font-weight:400;color:#6b7f79">v</span> {{ fx.away }}</p>
+                {% if fx.venue or fx.url %}<p style="margin:6px 0 0;font-size:13px;color:#6b7f79">{% if fx.venue %}{{ fx.venue }}{% endif %}{% if fx.venue and fx.url %} · {% endif %}{% if fx.url %}<a href="{{ fx.url }}" style="color:#1a5f5f;font-weight:700;text-decoration:underline">Match details</a>{% endif %}</p>{% endif %}
               </td></tr>
             </table>
             {% endfor %}

@@ -120,7 +120,7 @@ def campaign_metrics(db, campaign):
             'total_opens': rows.with_entities(func.coalesce(func.sum(NewsletterDelivery.open_count), 0)).scalar(),
             'online_readers': reads.with_entities(NewsletterReadSession.delivery_id).distinct().count(),
             'online_sessions': sessions, 'average_online_seconds': round(seconds / sessions) if sessions else None,
-            'pending': rows.filter(NewsletterDelivery.status.in_(['pending', 'retry'])).count(),
+            'pending': 0 if campaign.status in ('cancelled', 'completed', 'expired') else rows.filter(NewsletterDelivery.status.in_(['pending', 'retry'])).count(),
             'skipped': campaign.skipped_count, 'inbox_reading_time_available': False}
 
 

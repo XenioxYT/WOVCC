@@ -1,9 +1,10 @@
 {% extends "layout.html" %}
+{% from "components/ui.html" import page_hero %}
 
 {% block title %}Join WOVCC - £15/Year Membership{% endblock %}
 
-{% block description %}Join Wickersley Old Village Cricket Club for just £15/year (renewals £10). Enjoy member benefits
-including bar discounts and club access.{% endblock %}
+{% block description %}Join Wickersley Old Village Cricket Club for just £15/year. Enjoy member benefits including bar
+discounts and club access.{% endblock %}
 
 {% block breadcrumb_items %}
 ,{
@@ -69,12 +70,7 @@ including bar discounts and club access.{% endblock %}
 
 {% block content %}
 <!-- Minimal Hero -->
-<section class="hero page-hero">
-  <div class="hero-content">
-    <h1>Become a Member</h1>
-    <p>Join the community today</p>
-  </div>
-</section>
+{{ page_hero("Become a Member", "Join Wickersley Old Village Cricket Club for £15", "Annual membership") }}
 
 <section class="section join-section">
   <div class="container">
@@ -88,7 +84,7 @@ including bar discounts and club access.{% endblock %}
             <span class="amount">15</span>
             <span class="duration">/year</span>
           </div>
-          <p class="price-note">Initial fee. Renewals just £10.</p>
+          <p class="price-note">Annual membership. Renew in person at the clubhouse.</p>
 
           <div class="divider"></div>
 

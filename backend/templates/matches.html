@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from "components/ui.html" import page_hero %}
 
 {% block title %}Cricket Fixtures & Results | Wickersley CC{% endblock %}
 
@@ -52,12 +53,7 @@
 
 {% block content %}
 <!-- Page Header -->
-<section class="hero matches-hero">
-  <div class="hero-content">
-    <h1>Matches</h1>
-    <p>Fixtures and Results</p>
-  </div>
-</section>
+{{ page_hero("Matches", "Fixtures and results across all WOVCC teams", "Season Schedule", "matches-hero") }}
 
 <!-- SEO Intro Section -->
 <section class="section" style="padding-bottom: 1.5rem;">
@@ -76,9 +72,9 @@
       </p>
       {% endif %}
       <p style="color: var(--text-secondary); font-size: 0.95rem; margin-top: 1rem;">
-        Learn more about <a href="/senior-cricket-wickersley" style="color: var(--accent-color); font-weight: 600;">senior cricket</a>,
-        <a href="/womens-cricket-rotherham" style="color: var(--accent-color); font-weight: 600;">women's cricket</a> and
-        <a href="/junior-cricket-wickersley" style="color: var(--accent-color); font-weight: 600;">junior cricket</a> at WOVCC.
+        Learn more about <a href="/senior-cricket-wickersley" class="ui-link">senior cricket</a>,
+        <a href="/womens-cricket-rotherham" class="ui-link">women's cricket</a> and
+        <a href="/junior-cricket-wickersley" class="ui-link">junior cricket</a> at WOVCC.
       </p>
     </div>
   </div>

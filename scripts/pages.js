@@ -197,10 +197,9 @@
     function updateMembershipInfo(user, membership) {
     var canonical = membership || null;
     var type = canonical ? canonical.tier : user.membership_tier;
-    var status = canonical ? canonical.status : (user.payment_status || 'pending');
-    var statusLabel = canonical ? canonical.status_label : (status === 'active' && user.is_member ? 'Active' : (status === 'expired' ? 'Expired' : 'Pending'));
+    var status = canonical ? canonical.status : (user.is_member ? 'active' : (user.payment_status || 'pending'));
+    var statusLabel = canonical ? canonical.status_label : (user.is_member ? 'Active' : 'Pending');
     var validFrom = canonical ? canonical.valid_from : user.membership_start_date;
-    var validUntil = canonical ? canonical.valid_until : user.membership_expiry_date;
 
     var membershipTypeEl = document.getElementById('membership-type');
     if (membershipTypeEl) membershipTypeEl.textContent = type || 'Membership';
@@ -212,25 +211,7 @@
     }
 
     var startSpan = document.getElementById('start-date');
-    var expirySpan = document.getElementById('expiry-date');
     if (startSpan) startSpan.textContent = formatMembershipDate(validFrom);
-    if (expirySpan) expirySpan.textContent = formatMembershipDate(validUntil);
-
-    var daysRemainingContainer = document.getElementById('days-remaining-container');
-    var daysRemainingEl = document.getElementById('days-remaining');
-    var daysRemaining = canonical && typeof canonical.days_remaining === 'number' ? canonical.days_remaining : null;
-    if (daysRemainingEl) {
-      if (daysRemaining === null) {
-        daysRemainingEl.textContent = validUntil ? '-' : '—';
-      } else if (daysRemaining < 0) {
-        daysRemainingEl.textContent = 'Expired';
-      } else if (daysRemaining === 0) {
-        daysRemainingEl.textContent = 'Due today';
-      } else {
-        daysRemainingEl.textContent = daysRemaining;
-      }
-    }
-    if (daysRemainingContainer) daysRemainingContainer.style.display = 'block';
 
     var spouseCardAddon = document.getElementById('spouse-card-addon');
     var spouseCardStatus = document.getElementById('spouse-card-status');
@@ -863,12 +844,9 @@
 
       var statusElement = document.getElementById('membership-status');
       if (statusElement) {
-        if (user.payment_status === 'active' && user.is_member) {
+        if (user.is_member) {
           statusElement.textContent = 'Active';
           statusElement.style.color = 'green';
-        } else if (user.payment_status === 'expired') {
-          statusElement.textContent = 'Expired';
-          statusElement.style.color = 'red';
         } else {
           statusElement.textContent = 'Pending';
           statusElement.style.color = 'orange';
@@ -888,40 +866,17 @@
       }
 
       var datesEl = document.getElementById('membership-dates');
-      var daysRemainingContainer = document.getElementById('days-remaining-container');
-      var daysRemainingEl = document.getElementById('days-remaining');
 
-      if (user.membership_start_date && user.membership_expiry_date && datesEl && daysRemainingContainer && daysRemainingEl) {
+      if (user.membership_start_date && datesEl) {
         var startDate = new Date(user.membership_start_date);
-        var expiryDate = new Date(user.membership_expiry_date);
         var formatOptions = { year: 'numeric', month: 'long', day: 'numeric' };
 
         var startSpan = document.getElementById('start-date');
-        var expirySpan = document.getElementById('expiry-date');
         if (startSpan) startSpan.textContent = startDate.toLocaleDateString('en-GB', formatOptions);
-        if (expirySpan) expirySpan.textContent = expiryDate.toLocaleDateString('en-GB', formatOptions);
-
-        var today = new Date();
-        var diffMs = expiryDate.getTime() - today.getTime();
-        var daysRemaining = Math.ceil(diffMs / (1000 * 3600 * 24));
-
-        if (daysRemaining > 0) {
-          daysRemainingEl.textContent = daysRemaining;
-          if (daysRemaining <= 30) {
-            daysRemainingEl.style.color = 'orange';
-          } else {
-            daysRemainingEl.style.color = 'var(--accent-color)';
-          }
-        } else {
-          daysRemainingEl.textContent = 'Expired';
-          daysRemainingEl.style.color = 'red';
-        }
 
         datesEl.style.display = 'block';
-        daysRemainingContainer.style.display = 'block';
-      } else {
-        if (datesEl) datesEl.style.display = 'none';
-        if (daysRemainingContainer) daysRemainingContainer.style.display = 'none';
+      } else if (datesEl) {
+        datesEl.style.display = 'none';
       }
     }
 

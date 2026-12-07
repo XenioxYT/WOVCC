@@ -216,11 +216,6 @@ Member Details:
             ] if line
         ]
     
-    def _format_expiry(user):
-        if user and user.membership_expiry_date:
-            return user.membership_expiry_date.strftime('%d %B %Y')
-        return None
-    
     def _membership_label(user, signup_obj):
         if user and user.membership_tier:
             return user.membership_tier
@@ -233,7 +228,6 @@ Member Details:
         phone = user.phone if user and user.phone else None
         address_lines = _format_address_lines(user)
         membership_label = _membership_label(user, signup)
-        expiry_display = _format_expiry(user)
         
         phone_text = phone or "N/A"
         if address_lines:
@@ -266,7 +260,6 @@ Member Details:
    Phone: {phone_text}
    Address: {address_text}
    Membership: {membership_label}
-   Expiry: {expiry_display or 'N/A'}
    Amount Paid: £{signup.amount_paid:.2f}
    Additional Card: {'Yes' if signup.has_spouse_card else 'No'}{spouse_text}
    Newsletter: {'Yes' if signup.newsletter_subscribed else 'No'}
@@ -310,7 +303,6 @@ To view member details, log in to the admin dashboard.
             'phone': user.phone if user and user.phone else None,
             'address_lines': address_lines,
             'membership_tier': _membership_label(user, signup),
-            'membership_expiry': _format_expiry(user),
             'amount_paid': f"{signup.amount_paid:.2f}",
             'has_spouse_card': signup.has_spouse_card,
             'spouse_card': spouse_card_data,

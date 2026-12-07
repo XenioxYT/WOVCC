@@ -8,7 +8,7 @@ import csv
 import hmac
 import json
 import re
-from datetime import date
+from datetime import date, timezone
 from functools import wraps
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -20,7 +20,7 @@ from itsdangerous import BadSignature
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from auth import require_admin
-from database import (SessionLocal, NewsletterCampaign, NewsletterDelivery,
+from database import (SessionLocal, FootballScrapedData, NewsletterCampaign, NewsletterDelivery,
                       NewsletterSubscriber, NewsletterSettings, NewsletterContactSource,
                       NewsletterReadSession)
 from email_config import EmailConfig, SITE_BASE_URL
@@ -34,6 +34,7 @@ from newsletter_service import (audience_capacity, campaign_dict, get_settings,
                                 issue_day, next_send_time, queue_campaign,
                                 read_unsubscribe_token, render_newsletter,
                                 settings_dict, utc_now)
+from time_utils import SITE_TIMEZONE
 
 newsletter_bp = Blueprint('newsletter', __name__)
 
@@ -178,11 +179,18 @@ def test_newsletter(user):
 @admin_write
 def send_edition(user):
     payload = request.get_json(silent=True) or {}
+    send_now = payload.get('send_now', False)
+    if type(send_now) is not bool:
+        raise ValueError('send_now must be true or false.')
     with SessionLocal() as db:
         settings = db.query(NewsletterSettings).filter_by(id=1).with_for_update().one()
+        if payload.get('edition_date') is None and send_now:
+            edition_date = utc_now().replace(tzinfo=timezone.utc).astimezone(SITE_TIMEZONE).date()
+        else:
+            edition_date = requested_edition(payload, settings)
         campaign = queue_campaign(db, settings,
                                   validate_document(payload.get('document')),
-                                  requested_edition(payload, settings))
+                                  edition_date, send_now=send_now)
         db.commit()
         return jsonify(success=True, campaign=campaign_dict(campaign)), 202
 
@@ -202,6 +210,16 @@ def change_campaign(user, campaign_id, action):
         if action == 'cancel':
             campaign.status = 'cancelled'
             campaign.completed_at = utc_now()
+            if ':cancelled:' not in campaign.run_key:
+                campaign.run_key = f'{campaign.run_key}:cancelled:{campaign.id}'[:100]
+            remaining_rows = db.query(NewsletterDelivery).filter(
+                NewsletterDelivery.campaign_id == campaign.id,
+                NewsletterDelivery.status.in_(['pending', 'retry']),
+            ).all()
+            for row in remaining_rows:
+                row.status = 'skipped'
+                row.error = 'Cancelled before sending.'
+                campaign.skipped_count += 1
         else:
             if campaign.status != 'paused':
                 raise ValueError('Only paused editions can be resumed.')
@@ -410,6 +428,23 @@ def brevo_events():
         applied = sum(apply_provider_event(db, event) for event in events)
         db.commit()
     return jsonify(success=True, applied=applied)
+
+
+@newsletter_bp.route('/api/admin/newsletter/football/refresh', methods=['POST'])
+@require_admin
+@admin_write
+def refresh_football_data(user):
+    with SessionLocal() as db:
+        row = db.get(FootballScrapedData, 1)
+        if row is None:
+            row = FootballScrapedData(id=1)
+            db.add(row)
+        row.refresh_requested_at = utc_now()
+        db.commit()
+    return jsonify(
+        success=True,
+        message='Football scores and Facebook refresh requested. Check back in ~30 seconds and refresh preview.',
+    )
 
 
 @newsletter_bp.route('/api/admin/newsletter/images', methods=['POST'])

@@ -1,8 +1,10 @@
 """Membership domain helpers.
 
-The physical club remains authoritative for membership status and renewals.
-This module contains the shared rules used by payment webhooks, member APIs
-and the admin workflow so those paths cannot drift apart.
+Club memberships do not expire online. The physical club remains authoritative
+for membership status, but the website keeps every member active until staff
+explicitly cancel the account. This module contains the shared rules used by
+payment webhooks, member APIs and the admin workflow so those paths cannot
+drift apart.
 
 Spouse/additional-card entitlement lives on ``users.has_spouse_card``; there
 are no per-card records or card numbers in the system (owner decision,
@@ -10,7 +12,6 @@ are no per-card records or card numbers in the system (owner decision,
 """
 from __future__ import annotations
 
-import math
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -34,31 +35,20 @@ def as_utc_naive(value: Optional[datetime]) -> Optional[datetime]:
 def membership_status(membership: Any, now: Optional[datetime] = None) -> str:
     """Return the one status presented to staff and members.
 
-    Expiry is computed from the canonical validity date rather than trusting a
-    stale copied payment flag on ``users``.
+    Memberships never expire online. Only an explicit pending or cancelled
+    state can make a member anything other than active.
     """
-    now = as_utc_naive(now) or utcnow_naive()
     state = (getattr(membership, 'state', None) or 'active').lower()
     if state == 'cancelled':
         return 'cancelled'
     if state == 'pending':
         return 'pending'
-
-    valid_until = as_utc_naive(getattr(membership, 'valid_until', None))
-    if valid_until and valid_until <= now:
-        return 'expired'
-    if valid_until:
-        days_remaining = math.ceil((valid_until - now).total_seconds() / 86400)
-        if days_remaining <= 30:
-            return 'expiring_soon'
     return 'active'
 
 
 def membership_status_label(status: str) -> str:
     return {
         'active': 'Active',
-        'expiring_soon': 'Renew soon',
-        'expired': 'Expired',
         'pending': 'Pending',
         'cancelled': 'Cancelled',
     }.get(status, 'Pending')
@@ -66,9 +56,7 @@ def membership_status_label(status: str) -> str:
 
 def legacy_payment_status(status: str) -> str:
     """Map canonical status to the old fields still used by legacy UI paths."""
-    if status == 'expiring_soon':
-        return 'active'
-    return status if status in {'active', 'pending', 'expired', 'cancelled'} else 'pending'
+    return status if status in {'active', 'pending', 'cancelled'} else 'pending'
 
 
 def sync_legacy_user_membership(user: Any, membership: Any) -> None:
@@ -76,7 +64,7 @@ def sync_legacy_user_membership(user: Any, membership: Any) -> None:
     status = membership_status(membership)
     user.membership_tier = membership.tier or user.membership_tier
     user.membership_start_date = membership.valid_from
-    user.membership_expiry_date = membership.valid_until
+    user.membership_expiry_date = None
     user.payment_status = legacy_payment_status(status)
     user.is_member = membership.state != 'cancelled'
 
@@ -102,7 +90,7 @@ def ensure_membership_for_user(db: Any, user: Any) -> Any:
         tier=user.membership_tier or 'Annual Member',
         state=state,
         valid_from=as_utc_naive(user.membership_start_date) or as_utc_naive(user.join_date) or utcnow_naive(),
-        valid_until=as_utc_naive(user.membership_expiry_date),
+        valid_until=None,
     )
     db.add(membership)
     db.flush()
@@ -122,12 +110,7 @@ def renewal_summary(renewal: Any) -> dict[str, Any]:
 
 
 def membership_summary(membership: Any, *, include_renewals: bool = False) -> dict[str, Any]:
-    now = utcnow_naive()
-    status = membership_status(membership, now=now)
-    valid_until = as_utc_naive(membership.valid_until)
-    days_remaining = None
-    if valid_until:
-        days_remaining = max(0, math.ceil((valid_until - now).total_seconds() / 86400))
+    status = membership_status(membership)
 
     data = {
         'id': membership.id,
@@ -136,8 +119,6 @@ def membership_summary(membership: Any, *, include_renewals: bool = False) -> di
         'status': status,
         'status_label': membership_status_label(status),
         'valid_from': membership.valid_from.isoformat() if membership.valid_from else None,
-        'valid_until': membership.valid_until.isoformat() if membership.valid_until else None,
-        'days_remaining': days_remaining,
     }
     if include_renewals:
         renewals = sorted(

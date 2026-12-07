@@ -122,19 +122,6 @@
                 </div>
                 
                 <div class="stat-card">
-                    <div class="stat-icon" style="background: #fff3e0; color: #f57c00;">
-                        <svg fill="currentColor" viewBox="0 0 20 20" style="width: 24px; height: 24px;">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-                        </svg>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-label">Expiring Soon</div>
-                        <div class="stat-value">${stats.expiring_soon}</div>
-                        <div class="stat-subtitle">Within 30 days</div>
-                    </div>
-                </div>
-                
-                <div class="stat-card">
                     <div class="stat-icon" style="background: #f3e5f5; color: #7b1fa2;">
                         <svg fill="currentColor" viewBox="0 0 20 20" style="width: 24px; height: 24px;">
                             <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/>
@@ -159,17 +146,6 @@
                     </div>
                 </div>
                 
-                <div class="stat-card">
-                    <div class="stat-icon" style="background: #ffebee; color: #c62828;">
-                        <svg fill="currentColor" viewBox="0 0 20 20" style="width: 24px; height: 24px;">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-                        </svg>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-label">Expired Members</div>
-                        <div class="stat-value">${stats.expired_members}</div>
-                    </div>
-                </div>
             </div>
         `;
     }
@@ -254,9 +230,9 @@
                             </th>
                             <th
                               style="padding: 12px; text-align: center; font-weight: 600; cursor: pointer;"
-                              data-admin-users-sort="expiry_date"
+                              data-admin-users-sort="membership_start"
                             >
-                                Expiry ${getSortIndicator('expiry_date')}
+                                Member Since ${getSortIndicator('membership_start')}
                             </th>
                             <th style="padding: 12px; text-align: center; font-weight: 600;">Actions</th>
                         </tr>
@@ -331,11 +307,7 @@
         }[user.payment_status] || '#383d41';
         
         const joinDate = user.join_date ? new Date(user.join_date).toLocaleDateString('en-GB') : 'N/A';
-        const expiryDate = user.membership_expiry_date ? new Date(user.membership_expiry_date).toLocaleDateString('en-GB') : 'N/A';
-        
-        // Check if expired
-        const isExpired = user.membership_expiry_date && new Date(user.membership_expiry_date) < new Date();
-        const expiryColor = isExpired ? 'color: var(--accent-color); font-weight: 600;' : '';
+        const memberSince = user.membership_start_date ? new Date(user.membership_start_date).toLocaleDateString('en-GB') : joinDate;
         
         // Escape all user-provided data
         const safeName = escapeHtml(user.name);
@@ -409,7 +381,7 @@
                     </div>
                 </td>
                 <td style="padding: 12px; text-align: center; white-space: nowrap;">${joinDate}</td>
-                <td style="padding: 12px; text-align: center; white-space: nowrap; ${expiryColor}">${expiryDate}</td>
+                <td style="padding: 12px; text-align: center; white-space: nowrap;">${memberSince}</td>
                 <td style="padding: 12px; text-align: center;">
                     <div style="display: flex; gap: 10px; justify-content: center;">
                         <button id="edit-user-${safeUserId}" class="btn-icon" title="Edit User">
@@ -508,46 +480,24 @@
         return escape(value);
     }
 
-    function membershipDateForInput(value) {
-        if (!value) return '';
-        const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
-    }
-
     function membershipDateLabel(value) {
         if (!value) return 'Not set';
         const date = new Date(value);
         return Number.isNaN(date.getTime()) ? 'Not set' : date.toLocaleDateString('en-GB');
     }
 
-    function showAdminMembershipMessage(message, kind) {
-        const output = document.getElementById('admin-membership-message');
-        if (!output) return;
-        output.hidden = false;
-        output.className = `form-message ${kind === 'success' ? 'form-success' : 'form-error'}`;
-        output.textContent = message;
-    }
-
     function renderAdminMembership(membership) {
         const summary = document.getElementById('admin-membership-summary');
-        const renewalButton = document.querySelector('[data-admin-membership-action="record-renewal"]');
-        const renewedAt = document.getElementById('admin-renewed-at');
-        const validUntil = document.getElementById('admin-valid-until');
-        const today = new Date().toISOString().slice(0, 10);
 
         if (!membership) {
             if (summary) summary.textContent = 'This user does not currently have a club membership record.';
-            if (renewalButton) renewalButton.disabled = true;
             return;
         }
 
         if (summary) {
             summary.innerHTML = `<strong style="color: var(--text-dark);">${adminEscapeHtml(membership.status_label || membership.status || 'Membership')}</strong><br>` +
-                `<span>${adminEscapeHtml(membership.tier || 'Membership')} · valid until ${adminEscapeHtml(membershipDateLabel(membership.valid_until))} · ${membership.renewals ? membership.renewals.length : 0} recorded renewal(s)</span>`;
+                `<span>${adminEscapeHtml(membership.tier || 'Membership')} · member since ${adminEscapeHtml(membershipDateLabel(membership.valid_from))}</span>`;
         }
-        if (renewalButton) renewalButton.disabled = false;
-        if (renewedAt && !renewedAt.value) renewedAt.value = today;
-        if (validUntil && !validUntil.value) validUntil.value = '';
     }
 
     async function loadAdminMembership(userId) {
@@ -565,37 +515,6 @@
         }
     }
 
-    async function recordAdminMembershipRenewal() {
-        if (!currentEditingUser) return;
-        const renewedAt = document.getElementById('admin-renewed-at');
-        const validUntil = document.getElementById('admin-valid-until');
-        const note = document.getElementById('admin-renewal-note');
-        if (!validUntil || !validUntil.value) {
-            showAdminMembershipMessage('Enter the date the membership is valid until.', 'error');
-            return;
-        }
-        try {
-            const response = await window.WOVCCAuth.authenticatedFetch(`/admin/users/${currentEditingUser.id}/membership/renewals`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    renewed_at: renewedAt && renewedAt.value ? renewedAt.value : null,
-                    valid_until: validUntil.value,
-                    note: note ? note.value.trim() : ''
-                })
-            });
-            const data = await response.json();
-            if (!data.success) throw new Error(data.error || 'Could not record the in-club renewal.');
-            if (note) note.value = '';
-            await loadAdminMembership(currentEditingUser.id);
-            await loadAdminUsers(currentPage);
-            await loadAdminStats();
-            showAdminMembershipMessage('In-club renewal recorded for every card on this membership.', 'success');
-        } catch (error) {
-            showAdminMembershipMessage(error.message || 'Could not record the in-club renewal.', 'error');
-        }
-    }
-    
     function openEditUserModal(user) {
         currentEditingUser = user;
         const modal = document.getElementById('user-modal');
@@ -629,14 +548,6 @@
 
         document.getElementById('user-modal-title').textContent = `Edit User: ${user.name}`;
         document.getElementById('user-submit-btn').textContent = 'Update User';
-        const membershipMessage = document.getElementById('admin-membership-message');
-        const renewedAt = document.getElementById('admin-renewed-at');
-        const validUntil = document.getElementById('admin-valid-until');
-        const renewalNote = document.getElementById('admin-renewal-note');
-        if (membershipMessage) membershipMessage.hidden = true;
-        if (renewedAt) renewedAt.value = new Date().toISOString().slice(0, 10);
-        if (validUntil) validUntil.value = '';
-        if (renewalNote) renewalNote.value = '';
         
         modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
@@ -815,17 +726,6 @@
         if (closeUserBtn) {
             e.preventDefault();
             closeUserModal();
-            return;
-        }
-
-        // Membership/card actions in the user modal
-        const membershipAction = e.target.closest('[data-admin-membership-action]');
-        if (membershipAction) {
-            e.preventDefault();
-            const action = membershipAction.getAttribute('data-admin-membership-action');
-            if (action === 'record-renewal') {
-                recordAdminMembershipRenewal();
-            }
             return;
         }
 

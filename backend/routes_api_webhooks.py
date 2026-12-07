@@ -12,7 +12,6 @@ from database import get_db, User, PendingRegistration
 from membership_service import ensure_membership_for_user, utcnow_naive
 from stripe_config import verify_webhook_signature, STRIPE_WEBHOOK_SECRET
 from newsletter_audience import set_subscription
-from dateutil.relativedelta import relativedelta
 from signup_logger import log_signup
 from email_config import EmailConfig
 
@@ -155,7 +154,6 @@ def stripe_webhook():
                     amount = session.get('amount_total', 0) / 100  # Convert from cents
                     
                     now = utcnow_naive()
-                    expiry = now + relativedelta(years=1)
                     
                     # Check if user already exists (edge case)
                     existing_user = db.query(User).filter(User.email == pending.email).first()
@@ -167,7 +165,7 @@ def stripe_webhook():
                         existing_user.is_member = True
                         existing_user.payment_status = 'active'
                         existing_user.membership_start_date = now
-                        existing_user.membership_expiry_date = expiry
+                        existing_user.membership_expiry_date = None
                         existing_user.updated_at = now
                         existing_user.has_spouse_card = existing_user.has_spouse_card or pending.include_spouse_card
                         existing_user.stripe_customer_id = session.get('customer')
@@ -221,7 +219,7 @@ def stripe_webhook():
                             spouse_card_postal_code=pending.spouse_card_postal_code if pending.include_spouse_card else None,
                             spouse_card_country=pending.spouse_card_country if pending.include_spouse_card else None,
                             membership_start_date=now,
-                            membership_expiry_date=expiry,
+                            membership_expiry_date=None,
                             stripe_customer_id=session.get('customer'),
                             # Contact details from signup form, fallback to Stripe
                             phone=pending.phone or phone,
@@ -251,7 +249,7 @@ def stripe_webhook():
                     membership.tier = created_user.membership_tier or membership.tier
                     membership.state = 'active'
                     membership.valid_from = now
-                    membership.valid_until = expiry
+                    membership.valid_until = None
 
                     # Remove pending registration
                     db.delete(pending)
@@ -279,16 +277,12 @@ def stripe_webhook():
                     
                     # Send welcome and receipt email (uses created_user for both new and existing users)
                     try:
-                        # Format expiry date nicely
-                        expiry_formatted = expiry.strftime('%B %d, %Y') if expiry else None
-                        
                         email_sent = EmailConfig.send_welcome_receipt_email(
                             to_email=created_user.email,
                             to_name=created_user.name,
                             amount_paid=amount,
                             currency=session.get('currency', 'gbp').upper(),
                             has_spouse_card=pending.include_spouse_card,
-                            membership_expiry=expiry_formatted,
                             spouse_card_name=pending.spouse_card_name if pending.include_spouse_card else None,
                             spouse_card_email=pending.spouse_card_email if pending.include_spouse_card else None,
                             newsletter_subscribed=pending.newsletter

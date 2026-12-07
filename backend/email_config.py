@@ -187,7 +187,6 @@ class EmailConfig:
         amount_paid: float,
         currency: str = 'GBP',
         has_spouse_card: bool = False,
-        membership_expiry: str = None,
         spouse_card_name: str = None,
         spouse_card_email: str = None,
         newsletter_subscribed: bool = True
@@ -203,7 +202,6 @@ class EmailConfig:
             amount_paid: Amount paid (in major currency units, e.g., 50.00)
             currency: Currency code (default: GBP)
             has_spouse_card: Whether spouse card was included
-            membership_expiry: Membership expiry date string
             spouse_card_name: Name of the additional card holder (optional)
             spouse_card_email: Email of the additional card holder (optional)
             newsletter_subscribed: Whether the member opted into the newsletter
@@ -238,7 +236,6 @@ Annual Membership: {currency_symbol}{base_membership:.2f}
 {spouse_line}
 {'─' * 40}
 Total Paid: {currency_symbol}{amount_paid:.2f}
-{'Valid Until: ' + membership_expiry if membership_expiry else ''}
 
 Upcoming Events: {SITE_BASE_URL}/events
 Your Member Area: {SITE_BASE_URL}/members
@@ -256,7 +253,6 @@ Wickersley Old Village Cricket Club
             extra_card_price=f"{extra_card_price:.2f}",
             amount_paid=f"{amount_paid:.2f}",
             has_spouse_card=has_spouse_card,
-            membership_expiry=membership_expiry,
             spouse_card_name=spouse_card_name,
             spouse_card_email=spouse_card_email,
             newsletter_subscribed=newsletter_subscribed,

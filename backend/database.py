@@ -50,7 +50,7 @@ class User(Base):
     spouse_card_postal_code = Column(String(50), nullable=True)
     spouse_card_country = Column(String(2), nullable=True)
     membership_start_date = Column(DateTime, nullable=True)  # When membership started
-    membership_expiry_date = Column(DateTime, nullable=True)  # When membership expires
+    membership_expiry_date = Column(DateTime, nullable=True)  # Legacy field; memberships no longer expire
     # Contact details captured via Stripe Checkout
     phone = Column(String(50), nullable=True)
     address_line1 = Column(String(255), nullable=True)
@@ -119,10 +119,10 @@ class Membership(Base):
     id = Column(Integer, primary_key=True, index=True)
     owner_user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
     tier = Column(String(100), nullable=False, default='Annual Member', server_default='Annual Member')
-    # Expiry is calculated from valid_until; state only represents an explicit pending/cancelled override.
+    # Memberships never expire online; state only represents an explicit pending/cancelled override.
     state = Column(String(32), nullable=False, default='active', server_default='active', index=True)
     valid_from = Column(DateTime, nullable=True)
-    valid_until = Column(DateTime, nullable=True, index=True)
+    valid_until = Column(DateTime, nullable=True, index=True)  # Legacy field; kept null
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -709,6 +709,133 @@ class EmailSendLog(Base):
     id = Column(Integer, primary_key=True)
     category = Column(String(32), nullable=False, default='transactional')
     sent_at = Column(DateTime, nullable=False, default=newsletter_utc_now, index=True)
+
+
+class FootballScrapedData(Base):
+    """Cached football results, fixtures and Facebook match reports for the newsletter."""
+    __tablename__ = 'football_scraped_data'
+
+    id = Column(Integer, primary_key=True, default=1)
+    teams_data = Column(Text, nullable=True)
+    facebook_posts_data = Column(Text, nullable=True)
+    last_updated = Column(DateTime, default=newsletter_utc_now, onupdate=newsletter_utc_now)
+    last_scrape_success = Column(Boolean, default=True, nullable=False)
+    scrape_error_message = Column(Text, nullable=True)
+    refresh_requested_at = Column(DateTime, nullable=True)
+
+    def to_dict(self):
+        import json
+
+        teams = {}
+        facebook_posts = []
+        if self.teams_data:
+            try:
+                parsed = json.loads(self.teams_data)
+                if isinstance(parsed, dict):
+                    teams = parsed
+            except json.JSONDecodeError:
+                pass
+        if self.facebook_posts_data:
+            try:
+                parsed = json.loads(self.facebook_posts_data)
+                if isinstance(parsed, list):
+                    facebook_posts = parsed
+            except json.JSONDecodeError:
+                pass
+        return {
+            'teams': teams,
+            'facebook_posts': facebook_posts,
+            'last_updated': self.last_updated.isoformat() if self.last_updated else None,
+            'last_scrape_success': self.last_scrape_success,
+            'scrape_error_message': self.scrape_error_message,
+            'refresh_requested_at': self.refresh_requested_at.isoformat() if self.refresh_requested_at else None,
+        }
+
+    @classmethod
+    def update_from_scrape(
+        cls,
+        db_session,
+        *,
+        teams=None,
+        facebook_posts=None,
+        success=True,
+        error_message=None,
+        clear_refresh=False,
+    ):
+        """Per-source stale-while-revalidate persistence for football & Facebook data."""
+        import json
+
+        row = db_session.query(cls).filter(cls.id == 1).first()
+        if not row:
+            row = cls(id=1)
+            db_session.add(row)
+
+        existing = row.to_dict()
+        merged_teams = dict(existing.get('teams') or {})
+        if isinstance(teams, dict):
+            for key, payload in teams.items():
+                if not isinstance(payload, dict):
+                    continue
+                prev = merged_teams.get(key) if isinstance(merged_teams.get(key), dict) else {}
+                if payload.get('error'):
+                    # Preserve previous results/fixtures on error, record error metadata
+                    preserved = dict(prev)
+                    preserved['error'] = payload['error']
+                    if 'team_name' in payload and not preserved.get('team_name'):
+                        preserved['team_name'] = payload['team_name']
+                    if 'league_name' in payload and not preserved.get('league_name'):
+                        preserved['league_name'] = payload['league_name']
+                    if 'url' in payload:
+                        preserved['url'] = payload['url']
+                    merged_teams[key] = preserved
+                else:
+                    merged_teams[key] = payload
+            row.teams_data = json.dumps(merged_teams)
+
+        if facebook_posts is not None:
+            import re as _re
+            existing_posts = existing.get('facebook_posts') or []
+
+            def _fb_key(post):
+                link = str(post.get('permalink') or '').strip().rstrip('/')
+                if link and not link.endswith('/JokerWickFC'):
+                    return 'url:' + link
+                pid = str(post.get('post_id') or '').strip()
+                if pid and pid.isdigit():
+                    return 'pid:' + pid
+                txt = _re.sub(r'\s+', ' ', str(post.get('raw_text') or '').lower()).strip()[:120]
+                return 'txt:' + txt if txt else 'pid:' + pid
+
+            merged_posts = {}
+            for old_p in existing_posts:
+                if isinstance(old_p, dict):
+                    merged_posts[_fb_key(old_p)] = old_p
+            for new_p in facebook_posts:
+                if not isinstance(new_p, dict):
+                    continue
+                k = _fb_key(new_p)
+                prev_p = merged_posts.get(k)
+                if prev_p and not new_p.get('images') and prev_p.get('images'):
+                    new_p = {**new_p, 'images': prev_p['images']}
+                if prev_p and not new_p.get('date_iso') and prev_p.get('date_iso'):
+                    new_p = {**new_p, 'date_iso': prev_p['date_iso'], 'creation_time': prev_p.get('creation_time', 0)}
+                merged_posts[k] = new_p
+
+            ordered = sorted(
+                merged_posts.values(),
+                key=lambda item: (int(item.get('creation_time') or 0), str(item.get('date_iso') or '')),
+                reverse=True,
+            )[:25]
+            if ordered or not existing_posts:
+                row.facebook_posts_data = json.dumps(ordered)
+
+        row.last_scrape_success = bool(success)
+        row.scrape_error_message = error_message if not success else (error_message or None)
+        row.last_updated = newsletter_utc_now()
+        if clear_refresh:
+            row.refresh_requested_at = None
+        db_session.commit()
+        return row
 
 
 def init_db():

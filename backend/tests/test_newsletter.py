@@ -140,7 +140,7 @@ def test_render_filters_dates_publication_and_cancelled_events(setup):
             document = default_document()
             document['layout'] = layout
             rendered = service.render_newsletter(db, document, edition)
-            assert rendered['counts'] == {'events': 1, 'fixtures': 1, 'results': 1}
+            assert rendered['counts'] == {'events': 1, 'fixtures': 1, 'results': 1, 'football_sunday_league': 0, 'football_wov_45s': 0}
             assert 'In the edition' in rendered['html'] and 'Recent result' in rendered['html']
             for omitted in ('Private draft', 'Cancelled event', 'Postponed event', 'Yesterday', 'Stale fixture', 'Not yet a result', 'Next fortnight boundary'):
                 assert omitted not in rendered['html']
@@ -436,3 +436,64 @@ def test_paid_signup_records_consent_in_the_checkout_transaction(setup, monkeypa
         assert db.query(User).filter_by(email=email).one().newsletter is True
         assert db.query(NewsletterSubscriber).filter_by(email=email).one().status == 'active'
         assert db.get(PendingRegistration, pending_id) is None
+
+
+def test_send_now_overrides_schedule_and_batch_mode(setup):
+    with setup.db() as db:
+        settings = service.get_settings(db)
+        settings.batch_mode = True
+        settings.send_weekday = 0  # Monday
+        settings.daily_limit = 0
+        settings.enabled = False
+        s1 = add_subscriber(db, email='group0@example.com')
+        s2 = add_subscriber(db, email='group1@example.com')
+        s1.batch_index = 0
+        s2.batch_index = 1
+        db.add(NewsletterCampaign(
+            run_key='edition:2026-11-24',
+            subject='Earlier cancelled edition',
+            html='<p>old</p>',
+            plain_text='old',
+            status='cancelled',
+            scheduled_at=service.utc_now(),
+        ))
+        db.commit()
+
+    bad = setup.client.post(
+        '/api/admin/newsletter/send',
+        headers=setup.headers,
+        json={'document': default_document(), 'edition_date': '2026-11-24', 'send_now': 'yes'},
+    )
+    assert bad.status_code == 400
+
+    wrong_day = setup.client.post(
+        '/api/admin/newsletter/send',
+        headers=setup.headers,
+        json={'document': default_document(), 'edition_date': '2026-11-24', 'send_now': False},
+    )
+    assert wrong_day.status_code == 400
+
+    response = setup.client.post(
+        '/api/admin/newsletter/send',
+        headers=setup.headers,
+        json={'document': default_document(), 'edition_date': '2026-11-24', 'send_now': True},
+    )
+    assert response.status_code == 202
+    data = response.get_json()
+    campaign_id = data['campaign']['id']
+
+    with setup.db() as db:
+        settings = service.get_settings(db)
+        campaign = db.get(NewsletterCampaign, campaign_id)
+        assert campaign.run_key.startswith('immediate:')
+        deliveries = db.query(NewsletterDelivery).filter_by(campaign_id=campaign.id).all()
+        assert len(deliveries) == 2
+        assert all(d.batch_index == 0 and d.send_by is None and d.not_before <= service.utc_now() for d in deliveries)
+        service.process_campaign(db, campaign, settings)
+        db.refresh(campaign)
+        db.refresh(settings)
+        assert campaign.status == 'completed'
+        assert campaign.sent_count == 2
+        assert settings.batch_mode is True
+        assert settings.enabled is False
+    assert len(setup.sent) == 2

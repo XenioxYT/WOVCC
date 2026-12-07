@@ -54,5 +54,21 @@ services:
       db:
         condition: service_healthy
 
+  # Football & Facebook scraper service (Camoufox)
+  football-scraper:
+    build:
+      context: .
+      dockerfile: Dockerfile.football-scraper
+    command: python backend/football_scraper.py --daemon --interval 6
+    restart: always
+    shm_size: '1gb'
+    volumes:
+      - .:/app
+    env_file:
+      - ./backend/.env
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   postgres_data:

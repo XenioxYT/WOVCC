@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -28,14 +28,10 @@ def test_membership_status_is_active_when_current():
     assert membership_status(membership(), now=now) == 'active'
 
 
-def test_membership_status_is_expiring_soon_for_current_membership():
+def test_membership_status_never_expires_from_a_stored_date():
     now = datetime(2026, 8, 26, 12, 0)
-    assert membership_status(membership(valid_until=now + timedelta(days=14)), now=now) == 'expiring_soon'
-
-
-def test_membership_status_is_expired_when_valid_until_has_passed():
-    now = datetime(2026, 8, 26, 12, 0)
-    assert membership_status(membership(valid_until=now - timedelta(days=1)), now=now) == 'expired'
+    assert membership_status(membership(valid_until=datetime(2020, 1, 1)), now=now) == 'active'
+    assert membership_status(membership(valid_until=None), now=now) == 'active'
 
 
 def test_membership_status_preserves_cancelled_state():
@@ -48,12 +44,13 @@ def test_membership_status_preserves_pending_state():
     assert membership_status(membership(state='pending'), now=now) == 'pending'
 
 
-def test_membership_summary_exposes_status_and_dates_but_no_card_data():
+def test_membership_summary_exposes_member_since_but_no_expiry_or_countdown():
     summary = membership_summary(membership(valid_until=datetime(2026, 12, 1)))
     assert summary['status'] == 'active'
     assert summary['tier'] == 'Annual Member'
-    assert summary['valid_until'] == '2026-12-01T00:00:00'
-    assert summary['days_remaining'] >= 1
+    assert summary['valid_from'] == '2026-01-01T00:00:00'
+    assert 'valid_until' not in summary
+    assert 'days_remaining' not in summary
     # Card number machinery is gone from the summary.
     assert 'cards' not in summary
     assert 'membership_number' not in summary
