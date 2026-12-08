@@ -1272,6 +1272,42 @@ a.sponsor-logo-link:hover {
   overflow: hidden;
 }
 
+.footer-map-facade {
+  width: 100%;
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(253, 251, 247, 0.06);
+  border: 0;
+  padding: 16px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.footer-map-facade:hover {
+  background: rgba(253, 251, 247, 0.1);
+}
+
+.footer-map-facade__pin {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.footer-map-facade__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.footer-map-facade__text span {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
 .footer-bottom {
   border-top: 1px solid rgba(253, 251, 247, 0.14);
   margin-top: var(--space-10);

@@ -14,7 +14,7 @@
 {% block description %}{% if event %}{{ event.short_description }} | Event at Wickersley Old Village Cricket Club{% if
  event.date_display %} on {{ event.date_display }}{% endif %}.{% else %}The requested WOVCC event could not be found.{% endif %}{% endblock %}
 
-{% block robots %}{% if not event or event.is_stale %}noindex, follow{% else %}index, follow, max-image-preview:large{% endif %}{% endblock %}
+{% block robots %}{% if not event %}noindex, follow{% else %}index, follow, max-image-preview:large{% endif %}{% endblock %}
 
 {% block og_type %}website{% endblock %}
 {% block og_title %}{% if event %}{{ event.title }} at WOVCC{% else %}Event not found | WOVCC{% endif %}{% endblock %}

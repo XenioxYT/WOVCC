@@ -218,3 +218,22 @@ document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
         }
     });
 });
+// Footer map facade: the Google Maps embed only loads when tapped.
+// Keeps every page light; the address stays visible next to it.
+document.addEventListener("click", function (e) {
+    const t = e.target && e.target.closest ? e.target.closest("[data-maps-src]") : null;
+    if (!t || t.dataset.mapsLoaded) return;
+    const src = t.getAttribute("data-maps-src");
+    if (!src) return;
+    t.dataset.mapsLoaded = "1";
+    const f = document.createElement("iframe");
+    f.title = "Map to WOVCC";
+    f.width = "100%";
+    f.height = "200";
+    f.style.border = "0";
+    f.loading = "lazy";
+    f.allowFullscreen = true;
+    f.referrerPolicy = "no-referrer-when-downgrade";
+    f.src = src;
+    t.replaceWith(f);
+});

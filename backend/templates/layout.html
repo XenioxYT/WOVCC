@@ -399,10 +399,10 @@
           </p>
           {% if app_config.google_maps_api_key %}
           <div class="footer-map">
-            <iframe title="Map to WOVCC" width="100%" height="200" style="border:0;" loading="lazy" allowfullscreen
-              referrerpolicy="no-referrer-when-downgrade"
-              src="https://www.google.com/maps/embed/v1/place?key={{ app_config.google_maps_api_key }}&q=Wickersley+Old+Village+Cricket+Club,S66+2HL">
-            </iframe>
+            <button type="button" class="footer-map-facade" data-maps-src="https://www.google.com/maps/embed/v1/place?key={{ app_config.google_maps_api_key }}&amp;q=Wickersley+Old+Village+Cricket+Club,S66+2HL" aria-label="Load map to Wickersley Old Village Cricket Club">
+              <span class="footer-map-facade__pin" aria-hidden="true">📍</span>
+              <span class="footer-map-facade__text"><strong>Find us — Northfield Lane, S66 2HL</strong><span>Tap to load the map</span></span>
+            </button>
           </div>
           {% else %}
           <p style="margin-top: 10px; font-size: 0.95rem;">

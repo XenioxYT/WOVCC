@@ -664,18 +664,10 @@ def sitemap():
     try:
         db = next(get_db())
         try:
-            today_start, _today_end = local_day_bounds()
-            recent_cutoff = today_start - timedelta(days=90)
-            # Keep upcoming events and recent/updated recaps discoverable. Very
-            # old unmodified announcements remain accessible but are not given
-            # ongoing sitemap prominence.
+            # List every published event. Detail pages are indexable regardless
+            # of age, so the sitemap must keep pointing at them.
             events = db.query(Event).filter(
-                Event.is_published == True,
-                (
-                    (Event.date >= recent_cutoff)
-                    | (Event.updated_at >= recent_cutoff)
-                    | (Event.created_at >= recent_cutoff)
-                )
+                Event.is_published == True
             ).order_by(Event.date.asc()).all()
             logger.info(f"Sitemap: Found {len(events)} current or recently updated events")
 
